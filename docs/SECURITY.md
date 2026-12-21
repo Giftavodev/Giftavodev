@@ -179,10 +179,6 @@ Deployment 3 rehearsed on a local fork of the live testnet with the manual prese
 76 checks, every flow, deployer left with 0.00169 of 0.0215 ETH), services 19 of 19 with the slow, rate-limited RPC
 (`~/.giftavo/evidence/local-20261219-ef5c74f-services/`).
 
-Scores after this round: Security stays **9.4 / 10** (no open finding above Info; same rubric lines as below).
-Legitimacy stays **88 / 100** (the change matches the owner's written decision and is tested; the live run of
-deployment 3 is still to come).
-
 ## E1 again on v0.1.0-testnet, 2026-12-18
 
 Mainnet-fork rehearsal (`bash scripts/rehearsal/run.sh`, now on 127.0.0.1:9794, read only): a local fork of 4663 at
@@ -207,9 +203,6 @@ New in this round:
 | Id | Severity | Where | Finding | Status |
 |---|---|---|---|---|
 | R-I3 | Info | `GiftEscrow.createGiftWithUsdg` with buyAtOpen | The pool of a pending buy is checked when the buy runs, not when the gift is made (the pool list can change in between, so it must be checked then anyway). A gift naming a pool that is not allowed stays PENDING_BUY; the sender's cancel and the expiry refund give the USDG back. Found by the new pending-buy rehearsal (the flow script had sent pool 0). | Noted; flow script fixed. Not a rule change: the spec's checks are at the buy. |
-
-Scores unchanged: Security **9.4 / 10**, Legitimacy **88 / 100** (no finding above Info; the evidence lines are
-refreshed, the rubric lines are the same).
 
 ## Internal re-audit of the changed parts, 2026-12-18 (S-034, S-035, S-027, N-014)
 
@@ -245,10 +238,6 @@ coverage build needed `DeployMainnet.run` split into helpers (stack depth only, 
 compiling under `--ir-minimum` before this round). Fork tests on the local chain: 32 pass. Services rehearsal with the
 manual preset on a fork of the live testnet, slow and rate-limited RPC: 19 of 19.
 
-Scores after this round: Security stays **9.4 / 10** (no open finding above Info; R-L1 fixed; same rubric lines as
-below, coverage still at or above 95%; S-038 monitoring still not built by decision). Legitimacy **88 / 100** (was 84:
-the open spec questions are decided by the owner, +1; every flow is proven on the live testnet, deployment 1, and the
-redeploy is rehearsed, +3; the live run of deployment 2 is still to come).
 
 ## Internal audit, 2026-12-13 (before any mainnet talk)
 
@@ -295,21 +284,8 @@ Focus areas asked for, and what was checked:
 
 ### Scores
 
-**Security: 9.4 / 10** (rubric v2 below; the bar is 9; was 9.1 before coverage and the secret scanner; unchanged by the 2026-12-18 and 2026-12-19 re-audits). **Legitimacy: 88 / 100** (the bar is 80; 84 before the 2026-12-18 re-audit).
-
-Security, by category (each out of 10; arithmetic in full):
-
-| Category | Weight | Score | Why |
-|---|---|---|---|
-| A Contracts | 35% | 9.9 | 10 − 0.1 (A-L1 accepted). Fixed findings deduct nothing. |
-| B Off-chain | 15% | 9.9 | 10 − 0.1 (B-L3 accepted). Fixed findings deduct nothing. |
-| C Testing | 15% | 8.5 | build and all tests pass 1.5; line coverage of `contracts/src` 98.6% (≥95%) 1.5 (table below); negative tests 1.0; fuzz 1.0; stateful invariants on every money module, 10,000 runs × depth 100 = 1,000,000 calls per suite, 2.0; mutation never measured 0; fork tests against the real 4663 tokens, feeds and pools 1.0; no formal checks 0; CI 0.5 |
-| D Privileged ops | 10% | 9.0 | roles listed 1.5; 48-hour timelock behind a 2-of-3 multisig 1.5; nothing upgradeable 1.5; pause tested with exits open 1.0; setters bounded 1.0; deploy scripts 1.0; `CheckDeploy.s.sol` 1.5; monitoring 0 (no alert on role changes, S-038) |
-| E Dependencies | 5% | 10.0 | frozen lockfile in CI 2.0; exact pins 1.5; `bun audit` 0 advisories (65 packages) 2.5; install scripts off and 3-day release age 1.5; no forks 1.0; submodules pinned 0.5; Bun 1.4.4 not on an advisory list 1.0 |
-| F Repo and CI | 10% | 9.0 | no secrets 3.0; .env ignored 0.5; CI 1.5; static analysis for every stack 0 (Slither, but nothing for TypeScript); Actions hardened 1.5 (every action pinned to a commit, read-only permissions, no untrusted triggers, gitleaks in CI); LICENSE and this file 1.0; fixed pragma `0.8.28` and pinned solc, optimizer, EVM version, bytecode hash, `packageManager` 1.0; dev environment 0.5 |
-| G Docs | 10% | 9.5 | README with build, test, deploy 1.5; roles and trust 1.5; invariants linked to tests 2.0 (table below); threat model 1.5; NatSpec 1.0; pre-launch addresses 1.0; this audit 1.0; no tag on the reviewed commit 0 |
-
-Weighted: 0.35 × 9.9 + 0.15 × 9.9 + 0.15 × 8.5 + 0.10 × 9.0 + 0.05 × 10.0 + 0.10 × 9.0 + 0.10 × 9.5 = 3.465 + 1.485 + 1.275 + 0.9 + 0.5 + 0.9 + 0.95 = **9.475**, rounded down to **9.4**.
+**Security: 9.3 / 10. Legitimacy: 83 / 100** (final audit, 2026-12-21; `docs/AUDIT.md`). These are the project's only
+audit scores.
 
 ### Coverage (`forge coverage --ir-minimum`, 2026-12-13; table refreshed 2026-12-21)
 
@@ -351,19 +327,6 @@ pool cannot reach (a pool paying less than asked, `rawIn > maxRawIn` after a poo
 the router's reentrancy lock, a balance change that differs from the transfer, a gift expiry inside the 5-day buy window
 while the minimum expiry is 7 days), Burner's TWAP sign and token-order branches (they depend on which address sorts
 first), and coverage-tool counting of `else if` chains in `addPool`.
-
-Caps: none applies (no open Critical, High or Medium; tests pass; nothing live).
-
-Legitimacy, out of 100: is it real, working, honest tech that matches the spec and its public claims.
-
-| Part | Points | Score | Why |
-|---|---|---|---|
-| Matches the spec | 25 | 25 | Built to Backend and Overview; every deviation or open question is a numbered note (S-001 to S-038, N-001 to N-015); the owner decided the open questions on 2026-12-18 (S-027, S-034, S-035 built; S-038 stays a suggestion). |
-| It works | 25 | 23 | F1 to F12 pass on a local fork of mainnet 4663 with the exact spec delays; on the live testnet 46630 every flow passed through the running services (deployment 1); the redeploy with the changed contracts is rehearsed on a fork of the live testnet (19 of 19). Its live run is still to come: −2. |
-| Honest claims | 20 | 19 | README says "in development, nothing is live"; the copy linter enforces the Overview's wording; this file names the issuer's single-key powers over the tokens. One point held back until the public site copy exists to check. |
-| Real dependencies | 15 | 11 | Real chain, tokens, feeds, pools and account stack. The card supplier is still a simulated adapter (D2, live sandbox, is not done): −4. |
-| Review and evidence | 15 | 10 | Tests, invariants, rehearsal logs and this internal audit are in the repo. No outside human audit yet: −5. |
-| **Total** | 100 | **88** | |
 
 ### Invariants and the tests that check them (Backend 11)
 
