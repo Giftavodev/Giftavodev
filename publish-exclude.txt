@@ -1,0 +1,28 @@
+# Paths never published to the public repo (Giftavodev/Giftavodev). One per line; a trailing / means the whole folder.
+# Everything else tracked in the private repo (Giftavodev/Giftavodev-private) is mirrored by scripts/publish.ts.
+# apps/web media is published (owner 2026-12-21): archive photos are Pexels (credited in apps/web/PHOTOGRAPHY.md),
+# the rest is the boss's own artwork; no further rights check.
+docs/spec/
+docs/notes/
+docs/SPEC_NOTES.md
+docs/PROGRESS.md
+docs/TESTNET.md
+docs/RUNBOOKS.md
+docs/LAUNCH-DAY.md
+docs/QUEUE-PLAN.md
+queue/
+release/
+CLAUDE.md
+launch-kit/
+deploy/
+docs/DEPLOY-PROD.md
+docs/LEGAL-BRIEF.md
+docs/legal/
+docs/AUDIT-BRIEF.md
+docs/KEY-CEREMONY.md
+docs/FRONTEND-GAPS.md
+docs/FRONTEND-MAP.md
+docs/reference-look/
+docs/COPY-CHANGES.md
+README.public.md
+scripts/keeper-b/

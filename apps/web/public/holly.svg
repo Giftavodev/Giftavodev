@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 27">
+<defs><linearGradient id="g"><stop stop-color="#956940"/><stop offset=".48" stop-color="#ffe3a1"/><stop offset="1" stop-color="#b07642"/></linearGradient><g id="branch" stroke="url(#g)" fill="none" stroke-width=".96" stroke-linecap="round"><path d="M59 13Q44 8 36 12T7 13M49 11l-8-7m4 7-9-5m4 6-10-3m5 4-12-1m5 2-10 2m20-4-6 6m12-7-6 7m12-7-5 5M6 9v8m-4-4h8m3-1 5-3"/></g></defs>
+<use href="#branch"/><use href="#branch" transform="translate(132 0) scale(-1 1)"/>
+<path fill="#a52236" stroke="#ffdf9f" stroke-width=".7" d="M66 13Q51 -1 51 9T66 13Q81 -1 81 9T66 13L59 24L57 20L53 21L65 13L73 24L75 19L78 20Z"/>
+<circle cx="66" cy="13" r="3" fill="#ffda96"/><circle cx="22" cy="10" r="1.8" fill="#c73446"/><circle cx="110" cy="10" r="1.8" fill="#c73446"/></svg>

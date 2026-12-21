@@ -1,0 +1,621 @@
+@import "tailwindcss" source("../");
+
+/* Short screens (a 360 × 640 phone, a landscape tablet with a toolbar): the
+   order panel tightens so it never scrolls inside itself (iteration 12). */
+@custom-variant short (@media (max-height: 46rem));
+/* The room's side layout (copy left, list right): wide enough AND not
+   portrait — the scene's own portrait test (aspect < 0.9). A 768 × 1024
+   tablet takes the stacked phone layout (iteration 15: the side copy ran
+   into the can there). `stack` is its exact complement. */
+@custom-variant side (@media (min-width: 40rem) and (min-aspect-ratio: 9/10));
+@custom-variant stack (@media not all and (min-width: 40rem) and (min-aspect-ratio: 9/10));
+
+/* ---------------------------------------------------------------------------
+   TIER 1 — PRIMITIVES  (`--raw-*`)
+   Raw literal values. The only tier allowed to contain a hex/px/ms literal.
+   Never referenced in markup, never bound into @theme. Rename freely.
+   Grammar: --raw-<category>-<name>[-<shade>]
+   See obsidian/frontend/design-system.md → "Token naming convention".
+   --------------------------------------------------------------------------- */
+:root {
+  --raw-color-white: #ffffff;
+  --raw-color-neutral-100: #ededed;
+  --raw-color-neutral-900: #171717;
+  --raw-color-neutral-950: #0a0a0a;
+
+  /* KOVA: ink blacks and bone whites; the flavour colours come from content
+     (src/data/kova.ts) as `--flavour` on the element that shows one. */
+  --raw-color-ink-950: #060607;
+  --raw-color-ink-900: #0e0e10;
+  --raw-color-ink-800: #18181b;
+  --raw-color-bone-50: #f3f0e8;
+  --raw-color-bone-200: #cfc6ae; /* the cream pill's side */
+  --raw-color-bone-300: #b8b2a6;
+  --raw-color-bone-500: #8a8479;
+  --raw-color-white-a10: rgb(255 255 255 / 0.1);
+  --raw-color-white-a20: rgb(255 255 255 / 0.2);
+  --raw-color-white-a40: rgb(255 255 255 / 0.4);
+  --raw-color-black-a40: rgb(0 0 0 / 0.4);
+  --raw-color-black-a20: rgb(0 0 0 / 0.2);
+  --raw-color-black-a35: rgb(0 0 0 / 0.35);
+  /* Glass chrome over the scene (iteration 9). */
+  --raw-color-white-a04: rgb(255 255 255 / 0.04);
+  --raw-color-white-a08: rgb(255 255 255 / 0.08);
+  --raw-color-white-a14: rgb(255 255 255 / 0.14);
+  --raw-color-ink-a55: rgb(6 6 7 / 0.55);
+  --raw-color-ink-a95: rgb(6 6 7 / 0.95);
+  --raw-color-ink-a82: rgb(6 6 7 / 0.82);
+  --raw-blur-glass: 14px;
+
+  --raw-radius-sm: 0.5rem;
+  --raw-radius-md: 0.75rem;
+  --raw-radius-pill: 999px;
+
+  --raw-tracking-tight: -0.025em;
+  --raw-tracking-wide: 0.14em;
+  --raw-tracking-luxe: 0.32em;
+  --raw-tracking-campaign: -0.045em;
+
+  --raw-duration-fast: 150ms;
+  --raw-duration-normal: 250ms;
+
+  /* Seed (GetLayers style `seed-style`, template `seed`; iteration 15, user
+     direction): the UI's glass family, ported from the template's own
+     tokens, not eyeballed. The scene keeps KOVA's colour; only the chrome
+     takes Seed's language. */
+  --raw-color-cream: #fffbe6;
+  --raw-color-forest-950: #14200f;
+  --raw-color-forest-900: #13210e;
+  --raw-color-sage-600: #70745f;
+  --raw-radius-41: 2.5625rem; /* the 41px pill */
+  --raw-radius-24: 1.5rem; /* the glass card */
+  --raw-blur-12: 0.75rem;
+  --raw-blur-16: 1rem;
+  --raw-font-size-deck: clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem); /* the editorial standfirst */
+  --raw-font-size-figure: clamp(2.5rem, 1.9rem + 1.8vw, 3.5rem); /* the editorial's facts */
+  --raw-font-size-20: 1.25rem; /* labels, nav, pills */
+  --raw-font-size-16: 1rem;
+  --raw-font-size-14: 0.875rem;
+  /* A pill standing a little proud of its side, and pressed down on it. */
+  --raw-shadow-raised: inset 0 -0.35rem 0.5rem -0.35rem rgb(150 128 70 / 0.4), 0 0.125rem 0 var(--raw-color-bone-200);
+  --raw-shadow-lamp: 0 0 0.75rem 0.06rem;
+  --raw-shadow-pressed: inset 0 -0.25rem 0.4rem -0.3rem rgb(150 128 70 / 0.4), 0 0.03rem 0 var(--raw-color-bone-200);
+  /* The hero's UI (ADR-0052): drawn at 1440 × 900 in its own unit, which
+     follows the page's rem but gives way on a short screen. */
+  --raw-unit-hero: min(1rem, calc(100lvh / 44));
+  /* The opened can's dock also gives way on a narrow one (55 units wide; on a
+     phone the four stops' row). */
+  --raw-unit-dock: min(var(--raw-unit-hero), calc(100vw / 58));
+  --raw-unit-dock-stack: min(var(--raw-unit-hero), calc(100vw / 24));
+  --raw-color-yuzu-600: #33c21f;
+  --raw-color-shell-950: #030303;
+  --raw-color-shell-900: #17181b;
+  --raw-color-white-a26: rgb(255 255 255 / 0.26);
+  --raw-color-white-a80: rgb(255 255 255 / 0.8);
+  --raw-color-ink-925: #0b0b0b;
+  /* The order's glass (iteration 18, Figma "KOVA Order 13"). */
+  --raw-color-white-a12: rgb(255 255 255 / 0.12);
+  --raw-color-white-a22: rgb(255 255 255 / 0.22);
+  --raw-color-white-a55: rgb(255 255 255 / 0.55);
+  --raw-color-white-a70: rgb(255 255 255 / 0.7);
+  --raw-color-white-a85: rgb(255 255 255 / 0.85);
+  --raw-blur-24: 1.5rem;
+  /* Seed's forest glass card: forest 20 % → sage 80 %, top to bottom. */
+  --raw-gradient-forest-glass: linear-gradient(to bottom, rgb(19 33 14 / 0.2), rgb(112 116 95 / 0.8));
+  /* The words block (after the line-up): lime on black, white prints. */
+  --raw-color-lime-400: #c9f31f;
+  --raw-color-black: #000000;
+  --raw-color-sky-500: #1fa2ff;
+  --raw-font-size-32: 2rem;
+  --raw-font-size-18: 1.125rem;
+  /* Sticker foils: smooth pearl fields, far larger than the sticker, so a
+     slow shift of hue crosses it (never stripes). Each sticker its own: two
+     linear pearls, a mesh, a disc for the round ones; a vivid one for the
+     photographs (soft light); and two glints (a slash, a spot). */
+  --raw-gradient-foil-pearl: linear-gradient(115deg, #ffc9ec 0%, #d4c4ff 20%, #b5e4ff 40%, #c4ffe6 60%, #fff3b0 80%, #ffc9ec 100%);
+  --raw-gradient-foil-opal: linear-gradient(60deg, #c4ffe6 0%, #b5e4ff 22%, #d4c4ff 44%, #ffd0c2 66%, #fff3b0 84%, #c4ffe6 100%);
+  --raw-gradient-foil-aurora: radial-gradient(circle at 22% 30%, #ffc9ec 0%, transparent 42%), radial-gradient(circle at 78% 24%, #b5e4ff 0%, transparent 44%), radial-gradient(circle at 64% 78%, #fff3b0 0%, transparent 42%), radial-gradient(circle at 28% 80%, #c4ffe6 0%, transparent 44%), linear-gradient(#d4c4ff, #d4c4ff);
+  --raw-gradient-foil-disc: conic-gradient(from 0deg, #ffc9ec, #d4c4ff, #b5e4ff, #c4ffe6, #fff3b0, #ffc9ec, #d4c4ff, #b5e4ff, #c4ffe6, #fff3b0, #ffc9ec);
+  --raw-gradient-foil-sheen: linear-gradient(115deg, #ff3ea5 0%, #8a5bff 20%, #22c8ff 40%, #2bffa3 60%, #ffe84a 80%, #ff3ea5 100%);
+  --raw-gradient-glint: linear-gradient(115deg, transparent 43%, rgb(255 255 255 / 0.7) 50%, transparent 57%);
+  --raw-gradient-glint-spot: radial-gradient(circle at center, rgb(255 255 255 / 0.65) 0%, rgb(255 255 255 / 0.2) 14%, transparent 30%);
+  /* A sticker's fold: the shade along the bend as it is laid down. */
+  --raw-color-black-a35: rgb(0 0 0 / 0.35);
+}
+
+/* ---------------------------------------------------------------------------
+   TIER 2 — SEMANTIC  (role names, no namespace prefix)
+   Purpose, not appearance. Always `var(--raw-*)` — never a literal.
+   This is the themeable layer: dark mode overrides happen HERE, which is why
+   these are separate from the @theme bindings below (see the note there).
+   Grammar: --<role>[-<variant>][-<state>]
+   --------------------------------------------------------------------------- */
+:root {
+  --background: var(--raw-color-ink-950);
+  --foreground: var(--raw-color-bone-50);
+  --muted: var(--raw-color-bone-300);
+  --subtle: var(--raw-color-bone-500);
+  --surface: var(--raw-color-ink-900);
+  --surface-raised: var(--raw-color-ink-800);
+  --line: var(--raw-color-white-a10);
+  --line-strong: var(--raw-color-white-a20);
+  --line-bright: var(--raw-color-white-a40);
+  --scrim: var(--raw-color-black-a40);
+  /* The current flavour — set from content on the element that shows one. */
+  --flavour: var(--raw-color-bone-50);
+  /* Ink over the live scene (chrome, room copy). Bone on the dark studio and
+     the deep floods; flips to ink black on the light floods (lime, mint,
+     amber, gold, pink) via [data-scene-ink="dark"] below. */
+  --scene-ink: var(--raw-color-bone-50);
+  --scene-ink-muted: var(--raw-color-bone-300);
+  --scene-paper: var(--raw-color-ink-950);
+  --scene-line: var(--raw-color-white-a40);
+  --scene-line-soft: var(--raw-color-white-a10);
+  /* Glass chrome: a hairline and a breath of light over the live scene, a
+     darker pane where copy needs its own ground (the consent bar). */
+  --glass: var(--raw-color-white-a04);
+  --glass-hover: var(--raw-color-white-a08);
+  --glass-line: var(--raw-color-white-a14);
+  --glass-ink: var(--raw-color-ink-a55);
+  --glass-ink-strong: var(--raw-color-ink-a95);
+  /* The order panel over the live scene: dark, no backdrop blur (a blur
+     over a canvas that redraws every frame costs a full-screen pass). */
+  --panel: var(--raw-color-ink-a82);
+
+  /* Seed glass (iteration 15). Pills: flat cream, forest ink, white
+     on hover. Cards: dark glass, a white-20 % edge
+     (45 % on hover), 16 px frost — its fill is tinted by the flavour where
+     `--flavour` is set (see [data-glass-world] below). Rules: white
+     hairlines laid straight on the scene. */
+  --on-glass: var(--raw-color-forest-950);
+  --pill: var(--raw-color-bone-50);
+  --lamp: var(--raw-shadow-lamp) var(--accent);
+  --pill-raised: var(--raw-shadow-raised);
+  --pill-pressed: var(--raw-shadow-pressed);
+  --pill-hover: var(--raw-color-white);
+  --glass-card-border: color-mix(in srgb, var(--raw-color-white) 20%, transparent);
+  --glass-card-border-hover: color-mix(in srgb, var(--raw-color-white) 45%, transparent);
+  --glass-card-fill: var(--raw-gradient-forest-glass);
+  --rule: var(--raw-color-white);
+  --rule-soft: color-mix(in srgb, var(--raw-color-white) 22%, transparent);
+  --seed-pill-radius: var(--raw-radius-41);
+  --seed-card-radius: var(--raw-radius-24);
+  --type-label-size: var(--raw-font-size-20);
+  --type-label-sm-size: var(--raw-font-size-16);
+  --type-body-size: var(--raw-font-size-16);
+  --type-caption-size: var(--raw-font-size-14);
+  /* Iteration 16: the whisper beside the display shout (label face at size). */
+  --type-deck-size: var(--raw-font-size-deck);
+  --type-figure-size: var(--raw-font-size-figure);
+
+  /* The hero's UI (ADR-0052). `--accent` comes from content, like
+     `--flavour`: the flavour's bright accent. */
+  --accent: var(--raw-color-bone-50);
+  /* The label's own green: the loader's field (loader/art.ts, `FIELD`). */
+  --loader-field: var(--raw-color-yuzu-600);
+  --hero-unit: var(--raw-unit-hero);
+  --hero-ink: var(--raw-color-white);
+  /* The words block: its sentence, ground and prints. */
+  --words-ink: var(--raw-color-lime-400);
+  --words-ground: var(--raw-color-black);
+  --words-paper: var(--raw-color-white);
+  --words-paper-ink: var(--raw-color-black);
+  /* The field under the stickers (ground.svg is drawn in the same blue). */
+  --words-field: var(--raw-color-sky-500);
+  --words-foil-pearl: var(--raw-gradient-foil-pearl);
+  --words-foil-opal: var(--raw-gradient-foil-opal);
+  --words-foil-aurora: var(--raw-gradient-foil-aurora);
+  --words-foil-disc: var(--raw-gradient-foil-disc);
+  --words-foil-sheen: var(--raw-gradient-foil-sheen);
+  --words-glint-slash: var(--raw-gradient-glint);
+  --words-glint-spot: var(--raw-gradient-glint-spot);
+  /* A sticker being laid down: its shadow and the shade along its fold. */
+  --words-shadow: var(--raw-color-black);
+  --words-fold: var(--raw-color-black-a35);
+  --hero-ink-soft: var(--raw-color-white-a80);
+  --hero-on-accent: var(--raw-color-ink-925);
+  --hero-slit: var(--raw-color-white-a26);
+  --key-rim: var(--raw-color-white-a80);
+  --hero-shell-top: var(--raw-color-shell-950);
+  --hero-shell-foot: var(--raw-color-shell-900);
+  /* The order (iteration 18): frosted keys standing on a lit side, and its
+     three greys of white ink. */
+  --order-glass: var(--raw-color-white-a08);
+  --order-glass-step: var(--raw-color-white-a12);
+  --order-glass-edge: var(--raw-color-white-a22);
+  --order-glass-side: var(--raw-color-white-a14);
+  --order-ink-body: var(--raw-color-white-a85);
+  --order-ink-label: var(--raw-color-white-a70);
+  --order-ink-hint: var(--raw-color-white-a55);
+
+  --display-tracking: var(--raw-tracking-tight);
+  --eyebrow-tracking: var(--raw-tracking-wide);
+  --luxe-tracking: var(--raw-tracking-luxe);
+  --campaign-tracking: var(--raw-tracking-campaign);
+
+  --duration-fast: var(--raw-duration-fast);
+  --duration-normal: var(--raw-duration-normal);
+
+  /* Consent UI (cookie banner + preferences modal) — its own roles so it can be
+     dressed in the project's brand without touching the page theme. Re-point
+     these at the project's tokens when the site gets its palette — see
+     obsidian/frontend/components/common.md → "Brand the consent UI". */
+  /* KOVA (iteration 9): the consent bar is the brand's dark glass with a
+     hairline and bone ink (the bar itself sets pill controls). */
+  --consent-surface: var(--glass-ink-strong);
+  --consent-text: var(--foreground);
+  --consent-action: var(--foreground);
+  --consent-action-text: var(--background);
+  --consent-radius: var(--raw-radius-md);
+  --consent-radius-control: var(--raw-radius-sm);
+}
+
+/* KOVA is a dark studio in every colour scheme: no light override. */
+
+/* A light flood owns the viewport: the scene's ink turns black. Set on
+   <html> by the room overlay from the flavour's `ink` (content). */
+[data-scene-ink="dark"] {
+  --scene-ink: var(--raw-color-ink-950);
+  --scene-ink-muted: var(--raw-color-ink-800);
+  --scene-paper: var(--raw-color-bone-50);
+  --scene-line: var(--raw-color-black-a35);
+  --scene-line-soft: var(--raw-color-black-a20);
+}
+
+/* ---------------------------------------------------------------------------
+   THEME BINDINGS — map semantic tokens into Tailwind namespaces.
+   Every entry is exactly `--<tw-namespace>-<role>: var(--<role>)`.
+   `inline` is required: it inlines the var() into each utility, so the
+   dark-mode overrides on the Tier 2 tokens above cascade. Binding a literal
+   here instead would freeze the value and break theming.
+
+   Only these namespaces generate utilities (verified against tailwindcss
+   v4.3.3): --color-* --spacing-* --radius-* --leading-* --tracking-* --text-*
+   --font-* --ease-* --breakpoint-* --container-* --shadow-* --blur-* --animate-*
+   NOTE: there is NO --duration-* namespace in v4 — `duration-fast` compiles to
+   nothing. Durations stay Tier 2 only and are used as duration-[var(--duration-fast)].
+   --------------------------------------------------------------------------- */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-consent-surface: var(--consent-surface);
+  --color-consent-text: var(--consent-text);
+  --color-consent-action: var(--consent-action);
+  --color-consent-action-text: var(--consent-action-text);
+  --radius-consent: var(--consent-radius);
+  --radius-consent-control: var(--consent-radius-control);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-line-bright: var(--line-bright);
+  --color-scrim: var(--scrim);
+  --color-flavour: var(--flavour);
+  --color-accent: var(--accent);
+  --color-loader-field: var(--loader-field);
+  --color-hero-ink: var(--hero-ink);
+  --color-words-ink: var(--words-ink);
+  --color-words-ground: var(--words-ground);
+  --color-words-paper: var(--words-paper);
+  --color-words-paper-ink: var(--words-paper-ink);
+  --color-words-shadow: var(--words-shadow);
+  --color-words-field: var(--words-field);
+  --color-hero-ink-soft: var(--hero-ink-soft);
+  --color-hero-shell-top: var(--hero-shell-top);
+  --color-hero-shell-foot: var(--hero-shell-foot);
+  --color-hero-on-accent: var(--hero-on-accent);
+  --color-hero-slit: var(--hero-slit);
+  --color-order-glass: var(--order-glass);
+  --color-order-glass-step: var(--order-glass-step);
+  --color-order-glass-edge: var(--order-glass-edge);
+  --color-order-ink-body: var(--order-ink-body);
+  --color-order-ink-label: var(--order-ink-label);
+  --color-order-ink-hint: var(--order-ink-hint);
+  --blur-order: var(--raw-blur-24);
+  --text-order-title: min(10.5vw, calc(var(--hero-unit) * 4.5));
+  --color-scene-ink: var(--scene-ink);
+  --color-scene-ink-muted: var(--scene-ink-muted);
+  --color-scene-paper: var(--scene-paper);
+  --color-scene-line: var(--scene-line);
+  --color-scene-line-soft: var(--scene-line-soft);
+  --color-glass: var(--glass);
+  --color-glass-hover: var(--glass-hover);
+  --color-glass-line: var(--glass-line);
+  --color-glass-ink: var(--glass-ink);
+  --color-glass-ink-strong: var(--glass-ink-strong);
+  --color-panel: var(--panel);
+  --blur-glass: var(--raw-blur-glass);
+  --radius-pill: var(--raw-radius-pill);
+  /* Iteration 15 (Seed): Mulish for body and captions, Instrument Serif
+     (400 only — there is no bold) for UI labels, nav and pills; the
+     display face stays Inter Tight black italic (the user's call). */
+  --font-sans: var(--font-mulish);
+  --font-label: var(--font-instrument-serif);
+  --font-display: var(--font-inter-tight);
+  /* The hero (ADR-0052): the giant name's wide grotesque, and one sans for
+     everything round it (500 for controls, 400 for running text). */
+  --font-mega: var(--font-special-gothic);
+  --font-hero: var(--font-stack-headline);
+  --font-hero-text: var(--font-stack-text);
+  --text-words-fact: var(--raw-font-size-32);
+  --text-words-note: var(--raw-font-size-18);
+  --text-hero-body: calc(var(--hero-unit) * 1.125);
+  --text-hero-note: var(--hero-unit);
+  --text-hero-fact: calc(var(--hero-unit) * 1.375);
+  --text-hero-mood: max(0.8125rem, calc(var(--hero-unit) * 1.25));
+  --text-hero-line: max(0.75rem, min(3.9vw, var(--hero-unit)));
+  --text-hero-menu: min(5.7vw, calc(var(--hero-unit) * 1.625));
+  --text-hero-name: min(14vw, calc(var(--hero-unit) * 14));
+  --text-hero-name-sm: min(5vw, calc(var(--hero-unit) * 4));
+  /* The footer (Figma "KOVA Footer 17"): the small lead and the giant two
+     lines, 40 and 270 design px; the giant gives way on a short screen. */
+  --text-foot-lead: min(2.78vw, calc(var(--hero-unit) * 2.5));
+  --text-foot-giant: min(18.75vw, 30lvh, calc(var(--hero-unit) * 16.875));
+  --leading-hero: 1.4;
+  --color-on-glass: var(--on-glass);
+  --shadow-lamp: var(--lamp);
+  --shadow-pill-raised: var(--pill-raised);
+  --shadow-pill-pressed: var(--pill-pressed);
+  --color-pill: var(--pill);
+  --color-pill-hover: var(--pill-hover);
+  --color-glass-card-border: var(--glass-card-border);
+  --color-glass-card-border-hover: var(--glass-card-border-hover);
+  --color-rule: var(--rule);
+  --color-rule-soft: var(--rule-soft);
+  --radius-seed: var(--seed-pill-radius);
+  --radius-card: var(--seed-card-radius);
+  --blur-glass-card: var(--raw-blur-16);
+  --text-label: var(--type-label-size);
+  --text-label-sm: var(--type-label-sm-size);
+  --text-body: var(--type-body-size);
+  --text-caption: var(--type-caption-size);
+  --text-deck: var(--type-deck-size);
+  --text-figure: var(--type-figure-size);
+
+  /* Display type: one family (Inter Tight), heavy italic. */
+  --text-display-xl: 7.5rem;
+  --text-display-lg: 5rem;
+  --text-display-md: 3.25rem;
+  --text-display-sm: 2.25rem;
+  /* Micro caps for chrome labels (wide tracking): iteration 9. */
+  --text-micro: 0.625rem;
+  /* The footer's giant wordmark: full-bleed, sized by the viewport. */
+  --text-mark: 31vw;
+  --leading-crush: 0.88;
+  --tracking-display: var(--display-tracking);
+  --tracking-eyebrow: var(--eyebrow-tracking);
+  --tracking-luxe: var(--luxe-tracking);
+  --tracking-campaign: var(--campaign-tracking);
+
+  /* Leading floor for clipped TextEngine reveals — see
+     obsidian/frontend/text-engine.md → "Alignment & line-height". */
+  --leading-display: 1.1;
+
+  --ease-entrance: cubic-bezier(0.2, 0, 0, 1);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* `safe center`: a page taller than the viewport starts at the top instead of
+     being centred past the scroll origin (a long page — a privacy policy — lost
+     its back link and title above the top edge with plain `center`). One-screen
+     pages and the 404 stay centred. */
+  justify-content: safe center;
+  min-height: 100vh;
+  width: 100%;
+}
+
+@layer base {
+  /* Adaptive scaling grid — scales the root font-size with the viewport so a
+     rem-based layout stays proportional. Each breakpoint divides FONT_BASE
+     (16px) by the design base width its range was laid out at:
+       font-size: 16 * 100 / baseWidth  (vw)
+     Above 1920px the AdaptiveGrid component takes over (scale-up).
+     Keep in sync with src/components/common/grid/grid.config.ts. */
+  html {
+    font-size: 16px;
+  }
+
+  @media (max-width: 1920px) {
+    html {
+      font-size: 0.833333vw; /* 16 * 100 / 1920 */
+    }
+  }
+
+  @media (max-width: 1440px) {
+    html {
+      font-size: 1.111111vw; /* 16 * 100 / 1440 */
+    }
+  }
+
+  @media (max-width: 1024px) {
+    html {
+      font-size: 1.5625vw; /* 16 * 100 / 1024 */
+    }
+  }
+
+  @media (max-width: 640px) {
+    html {
+      font-size: 4.444444vw; /* 16 * 100 / 360 */
+    }
+  }
+}
+
+@layer utilities {
+}
+
+@layer components {
+  /* The body centres its child (one-screen pages, the 404); the home page's
+     full-bleed sections need the scroll layout to span the viewport. */
+  .scroll-layout,
+  .scroll-layout-content {
+    width: 100%;
+  }
+}
+
+/* The consent banner is server-rendered (it paints with the page — it is the
+   phone's LCP element). Hidden before paint for a visitor who already chose
+   (`Cookie/consent-flag.ts`) and on the robot form, which has no visitor to
+   ask. Outside any layer and selector list on purpose. */
+html[data-consent] [data-cookie-banner],
+html:has(meta[name="x-robot-view"]) [data-cookie-banner] {
+  display: none;
+}
+
+/* KOVA (iteration 12): the consent card waits for the loader — it sat over
+   the loader. It fades in once the loader has gone. */
+[data-cookie-banner] {
+  transition:
+    opacity var(--duration-normal) var(--ease-entrance),
+    visibility var(--duration-normal) var(--ease-entrance);
+}
+html:has([data-kova-loader]) [data-cookie-banner] {
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* KOVA (iteration 12, scroll A/B): on touch devices the glass controls over
+   the live canvas (‹ ›, Open, Order) drop their backdrop blur. A backdrop
+   filter over a canvas that redraws every frame re-rasters its area every
+   frame — the phone's hero gpu/raster frames. `none`, not blur(0): a zero
+   blur still creates the backdrop layer. */
+@media (pointer: coarse) {
+  /* The card's 16 px frost over the live scene costs phones frames; the
+     tinted glass fill carries it there (the pills keep their light frost). */
+  .backdrop-blur-glass,
+  .backdrop-blur-glass-card {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* The campaign interrupt's scrim (campaign.tsx): the line sits on the
+   photograph's dark side; the frame falls to the page colour at the foot. */
+:root {
+  --campaign-scrim:
+    linear-gradient(to top, color-mix(in oklab, var(--background) 85%, transparent), transparent 52%),
+    linear-gradient(to right, color-mix(in oklab, var(--background) 60%, transparent), transparent 58%);
+  /* The footer's backdrop fades in from the page above it. */
+  --footer-fade: linear-gradient(to bottom, var(--background), transparent 38%, transparent 70%, var(--background));
+  /* Phones: the backdrop stands at the foot, so it fades in from the top only. */
+  --footer-fade-foot: linear-gradient(to bottom, var(--background), transparent 42%);
+}
+
+/* Portrait (iteration 15): the line runs up to the middle of the frame,
+   over the lit can, so the foot scrim climbs higher (the eyebrow read at
+   low contrast on the can at 360 × 640). */
+@media (max-aspect-ratio: 9/10) {
+  :root {
+    --campaign-scrim:
+      linear-gradient(to top, color-mix(in oklab, var(--background) 90%, transparent), color-mix(in oklab, var(--background) 55%, transparent) 50%, transparent 72%);
+  }
+}
+
+/* Seed's forest glass, re-tinted to the flavour's world (iteration 15: the
+   meadow green is not forced onto the scene). Declared on the element that
+   sets `--flavour`, so the mix resolves there. */
+[data-glass-world] {
+  --glass-card-fill: linear-gradient(to bottom, color-mix(in oklab, color-mix(in oklab, var(--flavour) 28%, var(--raw-color-forest-900)) 22%, transparent), color-mix(in oklab, color-mix(in oklab, var(--flavour) 22%, var(--raw-color-ink-900)) 82%, transparent));
+}
+
+/* The hero's UI (hero-overlay.tsx): its whole box model follows its own unit,
+   and its SVG fills take their stops from the tokens. */
+[data-hero-ui] {
+  --spacing: calc(var(--hero-unit) * 0.25);
+}
+[data-hero-ui][data-dock] {
+  --hero-unit: var(--raw-unit-dock);
+}
+@variant stack {
+  [data-hero-ui][data-dock] {
+    --hero-unit: var(--raw-unit-dock-stack);
+  }
+}
+[data-dock] .lamp-lit {
+  box-shadow: 0 0 calc(var(--spacing) * 3) var(--accent);
+}
+/* The button's face and side: the accent a step lighter and darker at its own
+   chroma, so the shade stays juicy on every flavour. */
+[data-hero-ui] .key-top {
+  stop-color: oklch(from var(--accent) calc(l + 0.045) c h);
+}
+[data-hero-ui] .key-mid {
+  stop-color: var(--accent);
+}
+[data-hero-ui] .key-foot {
+  stop-color: oklch(from var(--accent) calc(l - 0.055) c h);
+}
+[data-hero-ui] .key-side {
+  fill: oklch(from var(--accent) calc(l - 0.28) c h);
+}
+[data-hero-ui] .key-rim,
+[data-hero-ui] .key-rim-end {
+  stop-color: var(--key-rim);
+}
+/* The order's keys (iteration 18): the face is frosted glass, or the
+   accent lit from above like the big key; its side is a box shadow straight
+   down (drawn outside the face only, so it never shows through the glass). */
+[data-hero-ui] .order-key {
+  --order-depth: calc(var(--hero-unit) * 0.1875 - var(--order-sink, 0px));
+  --order-side: var(--order-glass-side);
+  box-shadow: 0 var(--order-depth) 0 0 var(--order-side);
+}
+/* A key pressed (`--order-sink` from its spring) goes down onto its side. */
+[data-hero-ui] .order-sink {
+  translate: 0 var(--order-sink, 0px);
+}
+[data-hero-ui] .order-key-on {
+  --order-side: oklch(from var(--accent) calc(l - 0.28) c h);
+  background-image: linear-gradient(
+    oklch(from var(--accent) calc(l + 0.045) c h),
+    var(--accent) 50%,
+    oklch(from var(--accent) calc(l - 0.055) c h)
+  );
+}
+[data-hero-ui] .shell-top {
+  stop-color: var(--hero-shell-top);
+}
+[data-hero-ui] .shell-foot {
+  stop-color: var(--hero-shell-foot);
+}
+[data-hero-ui] .shell-edge {
+  stop-color: var(--hero-ink);
+}
+
+/* Phones: the footer's type is sized by the width. */
+@variant stack {
+  [data-kova-footer] {
+    --text-foot-lead: 6.2vw;
+    --text-foot-giant: 27vw;
+  }
+}
+
+/* The page holds still while the can scene builds under the loader
+   (`kova-loader.tsx` renders `data-scroll-lock` until the scene is ready):
+   server-rendered, so it holds before hydration too. The gutter stays
+   reserved so a classic scrollbar coming back shifts nothing. */
+html {
+  scrollbar-gutter: stable;
+}
+html:has([data-scroll-lock]),
+html:has([data-scroll-lock]) body {
+  overflow: hidden;
+}
+/* The gutter takes the loader's field too: it showed as a black strip beside it. */
+html:has([data-scroll-lock]) {
+  background-color: var(--loader-field);
+}
+
+@custom-variant small {
+  @media (max-width:990px),(max-aspect-ratio:6/5),(max-height:635px) {
+    @slot;
+  }
+}
+
+@theme {--color-ink:#14231d;--color-sand:#ffefd6;--ease-soft:cubic-bezier(.22,1,.36,1);}

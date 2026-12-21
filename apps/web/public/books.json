@@ -1,0 +1,270 @@
+[
+  {
+    "title": "Stock Tokens",
+    "subtitle": "What you can give",
+    "intro": "Wrap a Stock Token in a personal link. The recipient decides how much to keep and how much to put on a prepaid card.",
+    "sections": [
+      [
+        "What can I give?",
+        "Choose a gift from $10 to $1,000. The first six planned options track NVIDIA, the S&P 500 ETF, the Nasdaq 100 ETF, Alphabet, Meta and Tesla. A Stock Token tracks a price and can lose value. You can pay in USDG or give Stock Tokens you already hold."
+      ],
+      [
+        "What does the recipient own?",
+        "A Stock Token is a debt security that tracks the stock’s price. It is not a share and carries no shareholder rights. Prices can rise or fall. Availability depends on eligibility and location."
+      ],
+      [
+        "How do I send one?",
+        "Choose an amount, pick the wrapping and write a note. Review the cost, then share the private link or its QR code with the recipient."
+      ]
+    ],
+    "topic": "Giving",
+    "cover": 0
+  },
+  {
+    "title": "Ways to give",
+    "subtitle": "Single, bundle or group",
+    "intro": "Give on your own, bring friends together or make a regular gift. Each format starts with one link.",
+    "sections": [
+      [
+        "Single",
+        "One Stock Token, a personal message and a private link.",
+        "wrap"
+      ],
+      [
+        "Bundle",
+        "Choose up to five Stock Tokens and set each amount. The recipient can keep some and spend others.",
+        "bundle"
+      ],
+      [
+        "Monthly",
+        "Set a monthly amount, a total limit and an end date. The first gift arrives by link. Later gifts go to the account after claim. Either person can stop the plan. Two consecutive missed payments end it.",
+        "monthly"
+      ],
+      [
+        "Chip-in",
+        "The group contributes USDG to a pot. Anyone can withdraw their own contribution before the organiser closes it. One purchase creates the gift. An expired gift returns proportional holdings to contributors.",
+        "group"
+      ],
+      [
+        "Who can trigger the next step?",
+        "Scheduled tasks can trigger refunds or close eligible gift pots. Anyone can call these functions when the conditions are met. The caller cannot pick the destination. A recurring purchase also needs a fresh policy permit."
+      ]
+    ],
+    "topic": "Giving",
+    "cover": 11
+  },
+  {
+    "title": "The purchase",
+    "subtitle": "Trading and prices",
+    "intro": "A gift can come from Stock Tokens you already hold or from a purchase made with USDG. The purchase route checks both the price and how much the recipient will receive.",
+    "sections": [
+      [
+        "How does the purchase work?",
+        "One signature authorises the gift after a one-time Permit2 approval. The swap router only uses approved pools and price feeds. It checks the quote, price impact and minimum output. A stale feed or a price outside the guard stops a purchase. Sending an existing holding skips the purchase."
+      ],
+      [
+        "What happens after hours?",
+        "Compare the last market close with the current pool quote. Buy immediately only when prices are close enough, or leave USDG in escrow until the market reopens. A purchase still needs to pass the price checks at execution."
+      ],
+      [
+        "While the market is closed",
+        "A buy-at-open gift waits in USDG. A keeper can try the purchase when the market reopens, but the same price and route limits still apply. Pending cash and purchased tokens are accounted for separately."
+      ],
+      [
+        "Live, held, paused and stale prices",
+        "Live prices use a fresh feed. Held prices show the previous close beside the pool quote. A paused or stale feed blocks buying and selling. Recipients can still choose to keep the tokens while prices are unavailable."
+      ]
+    ],
+    "topic": "Giving",
+    "cover": 2
+  },
+  {
+    "title": "A private link",
+    "subtitle": "Messages and QR codes",
+    "intro": "The same link fits in a message, a printed card or a QR code. The note is meant for the person who opens it.",
+    "sections": [
+      [
+        "What travels in the link?",
+        "The sender’s device generates the claim key. A secret after the # in the URL stays out of ordinary server requests. It unlocks the encrypted note and signs the claim. Forward a link or print the QR inside a card. Anyone with an unguarded link can claim it, so treat it like cash."
+      ],
+      [
+        "Can a chat preview claim a gift?",
+        "A chat preview can fetch the page, but opening the preview cannot sign a claim. The claim page clears the fragment after reading it. Never paste a complete link into another site. A copied link still gives access to anyone who holds it."
+      ],
+      [
+        "Who can see the gift?",
+        "The sender sees whether a gift is waiting, opened, claimed or expired. The recipient’s decision stays off the sender’s activity view. Transactions on the underlying chain are public, so this does not provide anonymity."
+      ]
+    ],
+    "topic": "Delivery",
+    "cover": 4
+  },
+  {
+    "title": "On the calendar",
+    "subtitle": "Opening and expiry",
+    "intro": "Pick a day for the surprise, then choose how much time the recipient has to open it. The clock starts on the opening date.",
+    "sections": [
+      [
+        "Can I schedule a surprise?",
+        "Escrow blocks early claims. With a reminder, you retain the link and share it on the day. Scheduled email delivery would let Giftavo hold the encrypted link until the chosen date. That service has a proposed $250 limit because the sender has to trust it until delivery."
+      ],
+      [
+        "What if the link goes unused?",
+        "A claim window defaults to 30 days. Choose 7 to 90 days, then extend up to 180 days from creation. Cancel any time before a claim. After expiry anyone can trigger the refund, but the Stock Tokens return to the sender. Creation fees stay paid."
+      ],
+      [
+        "What about reminders?",
+        "The notification service is designed to send reminders seven days and two days before expiry. A delayed message never extends the claim window by itself. The date recorded in escrow takes priority."
+      ]
+    ],
+    "topic": "Delivery",
+    "cover": 5
+  },
+  {
+    "title": "Claim protection",
+    "subtitle": "Codes and signatures",
+    "intro": "The link carries the right to claim. A separate code adds a second step, and a signed voucher fixes the destination of each claim.",
+    "sections": [
+      [
+        "How does the guard work?",
+        "The proposed email guard adds a one-time code to the claim. It is optional up to $250 and required above that amount. The code service needs to be available for a guarded claim. In the dashboard, use a separate gift code you choose and share yourself."
+      ],
+      [
+        "What protects a claim?",
+        "The signed voucher binds a claim to a specific gift, destination, chain and contract. It can be used once. The relayer pays to submit it but cannot change the recipient. A funded wallet can submit the same voucher if the relayer is unavailable."
+      ],
+      [
+        "What if two requests arrive at once?",
+        "A gift can be claimed, cancelled or refunded exactly once. If the sender cancels as the recipient claims, only the first valid action can complete. The other attempt leaves the balance untouched."
+      ]
+    ],
+    "topic": "Delivery",
+    "cover": 3
+  },
+  {
+    "title": "Inside escrow",
+    "subtitle": "Custody and limits",
+    "intro": "Escrow holds the Stock Tokens between wrapping and collection. The contract records who sent the gift, what arrived and when it can be claimed.",
+    "sections": [
+      [
+        "Where does the gift wait?",
+        "The design uses non-upgradeable escrow on Robinhood Chain, chain ID 4663. It records the amount actually received, the sender, claim key and dates. An administrator cannot redirect gifts. A pause on new purchases leaves claims, cancellations and refunds available."
+      ],
+      [
+        "How is the amount measured?",
+        "Escrow records the change in its own balance when Stock Tokens arrive. The amount a sender requests and the amount that actually arrives can differ. Only the received units count toward the gift."
+      ],
+      [
+        "Which tokens qualify?",
+        "The registry checks the issuer’s actual contract address. Two people review the evidence, then a 48-hour delay and on-chain checks apply before activation. A new gift requires an active entry with enough market depth. Giftavo accounts for stock splits and reinvested dividends by applying the issuer’s multiplier once. Escrow tracks the underlying units."
+      ],
+      [
+        "What can a guardian change?",
+        "A guardian can quickly block new purchases of a single token. Restoring purchases, adding a trading pool or raising a cap takes a delayed decision. These controls leave existing holders free to claim or refund."
+      ]
+    ],
+    "topic": "Security",
+    "cover": 10
+  },
+  {
+    "title": "The wallet",
+    "subtitle": "Passkeys and gas",
+    "intro": "A new recipient can claim with a phone. Someone who already has a compatible wallet can use it instead.",
+    "sections": [
+      [
+        "What if they have no wallet?",
+        "A device passkey can control an ERC-4337 smart account through WebAuthn. The account address is determined before deployment, so it can receive tokens at claim. A relayer submits the signed claim and Giftavo covers its network fee. A recipient can also use a wallet they already have."
+      ],
+      [
+        "How are network fees covered?",
+        "The proposed sponsor checks what each account asks it to do. It limits daily requests and reserves part of its budget for transfers out. If sponsorship runs out, a funded account can still cover its own network fees."
+      ],
+      [
+        "What stays on this device?",
+        "Gifts, claims and balances are on Robinhood Chain. This browser keeps only your name and the links and notes of gifts you wrap. Giftavo’s design uses public Robinhood Chain contracts independently. Giftavo is not affiliated with Robinhood."
+      ]
+    ],
+    "topic": "Security",
+    "cover": 6
+  },
+  {
+    "title": "Backup access",
+    "subtitle": "Account recovery",
+    "intro": "A second way into the account matters if a device goes missing. Arrange it while you still have access to the original passkey.",
+    "sections": [
+      [
+        "When should I add a second owner?",
+        "A passkey belongs to the site where it was created. Giftavo’s design prompts you to add a backup wallet above $100 or before a queued card conversion. A second owner gives you another route to your account if you lose the first device."
+      ],
+      [
+        "What if the usual site is unavailable?",
+        "If the regular interface is unavailable, the exit kit prepares a withdrawal and shows which address needs network funds. A backup owner can help recover access. Keep that address somewhere you can find it without this website."
+      ],
+      [
+        "What should I save?",
+        "Record the account address separately from the phone you use to sign in. Never share your passkey or wallet recovery details with another person."
+      ]
+    ],
+    "topic": "Security",
+    "cover": 8
+  },
+  {
+    "title": "Their choice",
+    "subtitle": "Keep, spend or split",
+    "intro": "The recipient decides what to do with the gift. They can keep the full balance, put it on a prepaid card or divide it between the two.",
+    "sections": [
+      [
+        "What can the recipient do?",
+        "Keep all the Stock Tokens at no charge, convert them to a prepaid card, or choose a card amount and keep the remaining units. A split sells just enough to cover the card and fee. The wallet also lets the recipient give again."
+      ],
+      [
+        "How does a split work?",
+        "Imagine a $50 gift and a 5% card fee. Selling $20 puts $19 on the card, pays $1 in fees and leaves $30 in Stock Tokens. This example assumes a stable price and excludes pool costs."
+      ],
+      [
+        "Can I choose by token?",
+        "With a bundle, choose which Stock Tokens to sell and which to keep. Review the proposed sale amount and the fee before you confirm."
+      ]
+    ],
+    "topic": "Spending",
+    "cover": 9
+  },
+  {
+    "title": "The prepaid card",
+    "subtitle": "Orders and returns",
+    "intro": "Review the card value after fees before you decide. The time it takes to receive the card depends on the size of the order and the provider.",
+    "sections": [
+      [
+        "How does card delivery work?",
+        "An independent provider would issue and email the prepaid card using the name and email it requires. Availability depends on location, issuer rules and eligibility. Larger conversions above $250 have a proposed 24-hour hold. The recipient can cancel during that time and keep the stock."
+      ],
+      [
+        "What if a card order fails?",
+        "If a card cannot be ordered before a sale, the recipient keeps the Stock Tokens. If the supplier fails after a sale, the recipient gets the proceeds in USDG with the conversion fee returned. The original sale cannot be reversed."
+      ],
+      [
+        "When can an order be retried?",
+        "The card service matches provider events to individual orders. A delayed response can be checked against the provider before another request goes out. Support can look up an order and request a resend without seeing the card details."
+      ]
+    ],
+    "topic": "Spending",
+    "cover": 7
+  },
+  {
+    "title": "Gift fees",
+    "subtitle": "Pricing calculator",
+    "intro": "Senders pay 50¢ below $25 or $1 from $25. Buying a Stock Token with USDG adds 0.5%. Keeping a gift is free. The proposed card fee is 4% to 7% of the amount sold.",
+    "sections": [
+      [
+        "What is included?",
+        "The estimate excludes pool costs, price impact and market movements. The dashboard uses the 5% example. Adjust the tier here to compare other outcomes."
+      ],
+      [
+        "Where do fees go?",
+        "The proposed split directs 80% to operations including card costs and network fees, 10% to reserves and audits, 5% to fee waivers and seasonal perks, and 5% to a buyback and burn. Contract ceilings cap the creation fee at $2, purchase spread at 1% and conversion fee at 8%."
+      ]
+    ],
+    "topic": "Spending",
+    "cover": 1
+  }
+]

@@ -1,0 +1,255 @@
+[
+  {
+    "path": "docs/spec/",
+    "rules": [
+      "anonymous-card",
+      "apr",
+      "audited",
+      "bank",
+      "broker",
+      "earn",
+      "fund",
+      "gains",
+      "guarantee",
+      "held-at-giftavo",
+      "income",
+      "instant",
+      "insured",
+      "learn",
+      "no-limits",
+      "partner",
+      "passive-income",
+      "passkey-only",
+      "protected",
+      "returns",
+      "safe",
+      "share-word",
+      "token-pays",
+      "tool-1",
+      "unsafe-back",
+      "unsafe-cash",
+      "unsafe-everywhere",
+      "unsafe-first",
+      "unsafe-real",
+      "untraceable"
+    ],
+    "reason": "The boss's own spec documents, copied unchanged. Never renamed (SPEC_NOTES S-006). Private: never published."
+  },
+  {
+    "path": "docs/PROGRESS.md",
+    "rules": [
+      "instant"
+    ],
+    "reason": "Milestone A5's scope label is the boss's own text (Backend 13): \"CardRedeemer: instant, queued\"."
+  },
+  {
+    "path": "publish-exclude.txt",
+    "rules": [
+      "tool-1"
+    ],
+    "reason": "Names the session rules file so the publish script keeps it out of the public repo."
+  },
+  {
+    "path": "scripts/",
+    "ext": ".ts",
+    "rules": [
+      "returns"
+    ],
+    "reason": "Solidity ABI signatures (\"view returns (uint256)\") in viem parseAbi calls: a language keyword, not wording."
+  },
+  {
+    "path": "contracts/",
+    "ext": ".sol",
+    "rules": [
+      "returns"
+    ],
+    "reason": "Solidity language keyword."
+  },
+  {
+    "path": "docs/legal/",
+    "ext": ".md",
+    "rules": [
+      "bank",
+      "broker"
+    ],
+    "reason": "Legal drafts for lawyer review: they carry the boss's own footer from the Overview word for word (not a bank, a broker, an adviser or a card issuer)."
+  },
+  {
+    "path": "docs/LEGAL-BRIEF.md",
+    "rules": [
+      "broker",
+      "loose-tagline"
+    ],
+    "reason": "Questions for the lawyer: it quotes the spec's original tagline to ask whether it may be used (Backend open question 14) and asks whether buying for the sender makes Giftavo a broker; it makes no claim."
+  },
+  {
+    "path": "README.md",
+    "rules": [
+      "bank",
+      "broker"
+    ],
+    "reason": "The closing sentence is the boss's own footer from the Overview, copied word for word."
+  },
+  {
+    "path": "contracts/script/MakeSafes.s.sol",
+    "rules": [
+      "safe"
+    ],
+    "reason": "Safe is the name of the multisig product (Safe 1.4.1 canonical contracts), as the owner's task names it. Not promise wording."
+  },
+  {
+    "path": "scripts/wallets/make-safes.sh",
+    "rules": [
+      "safe"
+    ],
+    "reason": "Safe is the name of the multisig product (Safe 1.4.1 canonical contracts), as the owner's task names it. Not promise wording."
+  },
+  {
+    "path": "contracts/script/FundSplit.s.sol",
+    "rules": [
+      "fund"
+    ],
+    "reason": "The name of the playbook's fund-split script, as the owner's task names it."
+  },
+  {
+    "path": "scripts/wallets/fund-split.sh",
+    "rules": [
+      "fund"
+    ],
+    "reason": "The name of the playbook's fund-split script, as the owner's task names it."
+  },
+  {
+    "path": "scripts/deploy/testnet.sh",
+    "rules": [
+      "fund"
+    ],
+    "reason": "Calls the playbook's fund-split script by its name, as the owner's task names it."
+  },
+  {
+    "path": "scripts/deploy/rehearse-budget.sh",
+    "rules": [
+      "fund"
+    ],
+    "reason": "Runs the playbook's fund-split script by its name in the local budget rehearsal, as testnet.sh does."
+  },
+  {
+    "path": "scripts/local/bundler.sh",
+    "rules": [
+      "safe"
+    ],
+    "reason": "the bundler's own option name \"safe-mode\" (third-party CLI setting, not copy)"
+  },
+  {
+    "path": "launch-kit/posters/fonts/",
+    "ext": "-OFL.txt",
+    "rules": [
+      "partner"
+    ],
+    "reason": "SIL Open Font License texts of the poster fonts, kept unchanged beside the font files as the licence requires (playbook 13). Third-party wording, not ours."
+  },
+  {
+    "path": "docs/spec/",
+    "ext": ".md",
+    "rules": [
+      "loose-tagline"
+    ],
+    "reason": "the boss's spec states the original tagline and the stricter alternate; the spec is never reworded (N-020 picks the stricter line)"
+  },
+  {
+    "path": "contracts/script/SafeCore.sol",
+    "rules": [
+      "safe"
+    ],
+    "reason": "Safe is the name of the multisig product (Safe 1.4.1 canonical contracts), as the owner's task names it. Not promise wording."
+  },
+  {
+    "path": "scripts/wallets/make-safes-mainnet.sh",
+    "rules": [
+      "safe"
+    ],
+    "reason": "Safe is the name of the multisig product (Safe 1.4.1 canonical contracts), as the owner's task names it. Not promise wording."
+  },
+  {
+    "path": "apps/web/",
+    "rules": [
+      "bank",
+      "fund",
+      "instant",
+      "official",
+      "partner",
+      "performance",
+      "profit",
+      "protected",
+      "returns",
+      "safe",
+      "share-word",
+      "yield"
+    ],
+    "reason": "The boss's frontend handoff, copied unchanged in phase 1 (How We Work rule 7) and checked by its own 536 SHA-256 checks. Code words (returns, performance, the cloud 'bank' in the 3D scene, CSS safe-area) and licence text. Visitor copy that is untrue or banned is listed in docs/FRONTEND-GAPS.md and changed only in the wiring step, logged in docs/COPY-CHANGES.md."
+  },
+  {
+    "path": "apps/web/src/utils/bot-ua.ts",
+    "rules": [
+      "tool-1",
+      "tool-2",
+      "tool-3",
+      "tool-5"
+    ],
+    "reason": "The boss's crawler user-agent list (search and AI crawlers get the static robot view). Unchanged in phase 1 (checksum checked); item G0 in docs/FRONTEND-GAPS.md."
+  },
+  {
+    "path": "docs/FRONTEND-GAPS.md",
+    "rules": [
+      "bank",
+      "fund",
+      "safe",
+      "share-word",
+      "held-at-giftavo"
+    ],
+    "reason": "Quotes the boss's design copy word for word and names the banned words it breaks, so the owner can decide each line (How We Work rule 7). Private: never published."
+  },
+  {
+    "path": "docs/FRONTEND-MAP.md",
+    "rules": [
+      "fund",
+      "share-word"
+    ],
+    "reason": "Quotes the boss's design copy word for word (\"No funds move\", \"Share the updated link\"). Private: never published."
+  },
+  {
+    "path": "docs/COPY-CHANGES.md",
+    "rules": [
+      "safe",
+      "fund",
+      "bank"
+    ],
+    "reason": "Quotes the boss's old lines word for word next to their replacements (the log of wording changes). Private: never published."
+  },
+  {
+    "path": "release/ship/",
+    "rules": [
+      "apr",
+      "apy",
+      "audited",
+      "bank",
+      "earn",
+      "fund",
+      "guarantee",
+      "income",
+      "investment-club",
+      "learn",
+      "official",
+      "partner",
+      "passive-income",
+      "passkey-only",
+      "performance",
+      "profit",
+      "returns",
+      "risk-free",
+      "safe",
+      "share-word",
+      "yield"
+    ],
+    "reason": "The playbook's standard release job (chapter 15), copied in: its own copy linter's word list (src/words.ts), the tests of that list, and plain code words (returns, safety rails). Private: never published (publish-exclude release/)."
+  }
+]

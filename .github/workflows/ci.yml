@@ -1,0 +1,194 @@
+name: CI
+
+# Saving Actions minutes (owner decision 2026-12-21, free plan): the quick jobs run on every push and pull request;
+# the long local-chain job runs only on the daily schedule (skipped when nothing was committed in the last 26 hours)
+# or by hand (Actions, CI, Run workflow).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 3 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fresh:
+    name: Changed in the last 26 hours (scheduled runs only)
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      recent: ${{ steps.age.outputs.recent }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: age
+        name: Newest commit under 26 hours old?
+        run: |
+          age=$(( $(date +%s) - $(git log -1 --format=%ct) ))
+          if [ "$age" -lt 93600 ]; then echo "recent=true" >> "$GITHUB_OUTPUT"; else echo "recent=false" >> "$GITHUB_OUTPUT"; fi
+
+  contracts:
+    name: Contracts (forge build and test)
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: v1.8.7
+      - name: build the pinned Uniswap v3, v4 and Permit2 artifacts the tests deploy
+        working-directory: contracts
+        run: |
+          FOUNDRY_PROFILE=v3 forge build
+          FOUNDRY_PROFILE=v4 forge build
+          FOUNDRY_PROFILE=permit2 forge build
+      - name: forge build
+        working-directory: contracts
+        run: forge build --sizes
+      - name: forge test (fork tests skip without FORK_RPC_4663)
+        working-directory: contracts
+        run: forge test -vv
+        env:
+          FOUNDRY_PROFILE: ci
+
+  services:
+    name: TypeScript (typecheck, bun test, M0 facts check)
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the release-map test checks that each mapped commit exists
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - name: typecheck
+        run: bunx tsc --noEmit -p tsconfig.json
+      - name: bun test
+        run: bun test
+      - name: M0 chain facts (every required row present)
+        run: bun scripts/m0/check.ts
+
+  services-fork:
+    name: Services on a local chain (forked from testnet 46630, detached; flows F1 to F12, B1 to E2)
+    needs: [fresh]
+    if: ${{ always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && needs.fresh.outputs.recent == 'true')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: giftavo
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7.4@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/giftavo
+      REDIS_URL: redis://localhost:6379
+      GIFTAVO_NETWORK: local
+      GIFTAVO_FORK_TESTS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: v1.8.7
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - name: ABIs match the contracts
+        run: |
+          (cd contracts && forge build >/dev/null)
+          bun scripts/abi/gen.ts --check
+      - name: local chain (forks the public testnet RPC, deploys with the testnet scripts, then detaches)
+        # the fork reads state from the public RPC as it goes; a failed read there stops the deploy, so a fresh start is
+        # tried up to three times
+        run: |
+          mkdir -p ~/.Trash
+          for i in 1 2 3; do
+            if bash scripts/local/up.sh; then exit 0; fi
+            echo "local chain setup failed (attempt $i); starting again"
+            bash scripts/local/down.sh || true
+            sleep 10
+          done
+          exit 1
+      - name: self-hosted bundler on 127.0.0.1:9791
+        run: bash scripts/local/bundler.sh
+      - name: service tests and flows on the local chain
+        run: bun test test/fork
+      - name: bundler log on failure (32-byte hex values masked)
+        if: failure()
+        run: grep -aE -A12 "WARN|ERROR|drop|reject|revert" ~/.giftavo/local/bundler.log 2>/dev/null | tail -n 200 | sed -E 's/0x[0-9a-fA-F]{64}/0x[32 bytes]/g' || true
+      - name: stop what the scripts started
+        if: always()
+        run: bash scripts/local/down.sh
+
+  checks:
+    name: Secrets, banned words, commit authors
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - name: secrets check
+        run: bun scripts/check-secrets.ts
+      - name: banned words (copy linter, Backend E2)
+        run: bun tools/banned-words.ts
+      - name: commit authors and attribution lines
+        run: bun scripts/check-commits.ts
+
+  frontend:
+    name: Frontend (apps/web, Node 24.12.0, Yarn 1.22.22)
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.12.0
+      - run: npm install -g yarn@1.22.22
+      - run: yarn install --frozen-lockfile
+      - name: yarn validate (the frontend's own tests, typecheck and lint)
+        run: yarn validate
+      - name: handoff unchanged except the listed files (536 SHA-256 checks, tools/handoff-changes.json)
+        run: HANDOFF_FILES="$(git ls-files | sed 's#^#apps/web/#')" node ../../tools/handoff-check.mjs
+      - name: the testnet site builds (static export, GIFTAVO_SITE=testnet)
+        run: GIFTAVO_SITE=testnet yarn build
+      - name: launch-day rule (N-032) - the check catches a testnet build
+        run: "! node ../../scripts/prod/site-check.ts out"
+      - name: launch-day rule (N-032) - a mainnet build reads 100% mainnet (site check passes)
+        run: GIFTAVO_SITE=mainnet GIFTAVO_DIST=out-mainnet yarn build && node ../../scripts/prod/site-check.ts out-mainnet
+

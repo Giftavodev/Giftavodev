@@ -1,0 +1,14 @@
+{
+  "measured": "2026-12-13",
+  "chain": "local copy of 46630",
+  "gas": {
+    "createGiftWithUsdg": 598564,
+    "createGift_stock": 384490,
+    "claimKeep": 82501,
+    "claimSpend": 514343,
+    "refundExpired": 66982,
+    "accountDeployAndTransfer_bundleTx": 378545,
+    "accountDeployAndTransfer_paidByPaymaster": 428388,
+    "fulfil": 156982
+  }
+}

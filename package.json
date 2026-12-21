@@ -1,0 +1,31 @@
+{
+  "name": "giftavo",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "workspaces": ["packages/*"],
+  "trustedDependencies": [],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun test",
+    "words": "bun tools/banned-words.ts",
+    "secrets": "bun scripts/check-secrets.ts",
+    "m0": "bun scripts/m0/run.ts",
+    "m0:check": "bun scripts/m0/check.ts",
+    "publish:check": "bun scripts/publish.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "@hono/trpc-server": "0.4.2",
+    "@trpc/server": "11.36.5",
+    "bullmq": "6.7.12",
+    "hono": "4.13.23",
+    "ioredis": "6.1.1",
+    "ox": "0.14.67",
+    "viem": "2.58.10",
+    "zod": "4.6.7"
+  }
+}

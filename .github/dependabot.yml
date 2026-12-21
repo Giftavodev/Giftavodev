@@ -1,0 +1,7 @@
+# Dependabot (playbook 02 section 4 and 07b section 2a): version updates for the pinned GitHub Actions.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

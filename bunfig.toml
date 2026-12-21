@@ -1,0 +1,9 @@
+[install]
+# exact versions only; skip package versions published less than 3 days ago (playbook 02 §4)
+exact = true
+minimumReleaseAge = 259200
+
+[test]
+root = "."
+# third-party test files inside the Foundry submodules are not ours to run; the release job (release/ship) runs its own tests in check-all; the frontend (apps/web) runs its own tests with Node (yarn validate)
+pathIgnorePatterns = ["contracts/lib/**", "node_modules/**", "apps/web/**", "release/**"]

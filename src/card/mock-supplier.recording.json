@@ -1,0 +1,18 @@
+{
+  "about": "Recorded responses of the mock card supplier (SPEC_NOTES N-003). Shapes of a generic prepaid-card API; swapped for a recording of the real supplier's sandbox at T10. Amounts are USDG units (6 decimals). No card data: the supplier emails the card to the recipient and answers with its reference only.",
+  "catalog": [
+    { "productId": "prepaid-virtual-usd-eu", "regions": ["DE", "FR", "ES", "IT", "NL", "IE", "PT", "AT", "BE", "FI"], "minUsdg": "10000000", "maxUsdg": "1000000000", "windowUsdg": "1000000000", "windowDays": 7, "rulesText": "Virtual prepaid card, delivered by email. Single load, no ATM, expires 12 months after issue, some merchant categories excluded. A cardholder name is required." },
+    { "productId": "prepaid-virtual-usd-apac", "regions": ["SG", "AU", "NZ", "JP", "KR"], "minUsdg": "10000000", "maxUsdg": "500000000", "windowUsdg": "1000000000", "windowDays": 7, "rulesText": "Virtual prepaid card, delivered by email. Single load, no ATM, expires 12 months after issue, some merchant categories excluded. A cardholder name is required." }
+  ],
+  "responses": {
+    "quote.ok": { "ok": true },
+    "quote.below": { "ok": false, "reason": "below the product minimum" },
+    "quote.above": { "ok": false, "reason": "above the product maximum" },
+    "quote.unknown": { "ok": false, "reason": "unknown product" },
+    "issue.ok": { "status": "issued" },
+    "issue.pending": { "status": "pending" },
+    "webhook.issued": { "kind": "card.issued" },
+    "webhook.failed": { "kind": "card.failed" }
+  },
+  "float": "50000000000"
+}

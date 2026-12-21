@@ -1,0 +1,389 @@
+@font-face {
+  font-family: Inter;
+  src: url("/fonts/inter-variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: GiftDisplay;
+  src: url("/fonts/inter-tight-latin-wght-normal.woff2");
+  font-variation-settings: "wght" 920;
+  font-display: swap;
+}
+@font-face {
+  font-family: GiftTight;
+  src: url("/fonts/inter-tight-latin-wght-italic.woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: GiftSerif;
+  src: url("/fonts/instrument-serif-latin-400-normal.woff2");
+  font-display: swap;
+}
+:root {
+  --font-inter-tight: GiftTight;
+  --font-special-gothic: GiftDisplay;
+  --font-instrument-serif: GiftSerif;
+  --font-mulish: Inter;
+  --font-stack-text: Inter;
+  --font-stack-headline: Inter;
+  --raw-color-ink-950: #100f10;
+  --raw-color-lime-400: #f6c783;
+  --raw-color-sky-500: #3b2620;
+  --raw-color-yuzu-600: #161416;
+  --hero-ink: #fff1d9;
+  --raw-color-shell-950: #100f11;
+  --raw-color-shell-900: #37251f;
+  --raw-color-bone-50: #ffefd3;
+  --words-paper: #fff0d8;
+  --words-ground: #12151a;
+  --words-field: #31211b;
+}
+body {
+  font-family: Inter, sans-serif;
+}
+body > [hidden] {
+  display: none;
+}
+[data-hero-ui] header {
+  font-weight: 550;
+}
+.gfmark {
+  width: calc(var(--hero-unit) * 7.4);
+  height: auto;
+  transform: translateY(-0.13em);
+}
+[data-action="cart"] {
+  font-size: 0.87em;
+}
+[data-action="menu"] {
+  font-size: 0.95em;
+}
+@media (max-width: 640px) {
+  .gfmark {
+    width: calc(var(--hero-unit) * 5.7);
+  }
+  [data-action="cart"] {
+    font-size: 0.76em;
+    padding: 0 0.6em;
+  }
+  [data-action="menu"] {
+    font-size: 0.87em;
+  }
+}
+.gf-tag {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.gf-legal {
+  max-width: 65ch;
+  line-height: 1.55;
+  text-align: center;
+  font: 400 max(12px, 0.81rem)/1.5 Inter;
+  color: #c8c4b8;
+  margin: 1.6rem auto;
+}
+.gf-still {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+  background-color: #0b231e;
+  display: grid;
+  place-items: center;
+}
+.gf-still img {
+  height: 40lvh;
+  max-width: 46vw;
+  object-fit: contain;
+}
+.gf-still::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#03120b99, transparent 45%, #021710a8);
+  pointer-events: none;
+}
+
+.social {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.social button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid #ffedcf3c;
+  background: #191515a8;
+  color: #ffeac6;
+  cursor: pointer;
+  transition:
+    background 0.25s,
+    transform 0.25s;
+}
+.social button:hover {
+  background: #8e2336;
+  transform: translateY(-3px);
+}
+.gf-socialmodal {
+  margin: auto;
+  padding: 0;
+  width: min(395px, 90vw);
+  background: radial-gradient(ellipse at 50% 22%, #77492d, #1d1616 57%);
+  color: #ffedcf;
+  border-radius: 30px;
+  border: 1px solid #fcd59742;
+  text-align: center;
+  overflow: hidden;
+}
+.gf-socialmodal > div {
+  padding: 38px 36px 42px;
+}
+.gf-socialmodal::backdrop {
+  background: #100d0bc9;
+  backdrop-filter: blur(12px);
+}
+.gf-socialmodal button {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  font: 24px Inter;
+  border-radius: 50%;
+  border: 1px solid #edc99750;
+  cursor: pointer;
+}
+.gf-socialmodal h2 {
+  font: 56px/1.12 GiftSerif;
+  margin: 8px 0;
+}
+.gf-socialmodal p {
+  font: 15px/1.55 Inter;
+  color: #dfd9c7;
+}
+.gf-socialmodal small {
+  font: 600 11px Inter;
+  letter-spacing: 0.18em;
+  color: #f7c484;
+  display: block;
+  margin-top: 18px;
+}
+@media (max-width: 360px) {
+  [data-action="cart"] {
+    font-size: 0.69em;
+  }
+  .gfmark {
+    width: 4.6em;
+  }
+}
+
+/* Keep the template's design units continuous across tablet and laptop sizes.
+   The previous rem grid changed by a factor of 2.8 from 640px to 641px. */
+:root {
+  --raw-unit-hero: min(clamp(14px, 1.11111vw, 32px), max(11.5px, 100svh / 44));
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+@media (max-aspect-ratio: 9/10) {
+  :root {
+    --raw-unit-hero: min(clamp(14px, 4.444vw, 18px), max(13px, 100svh / 44));
+  }
+}
+@media (max-width: 1024px), (pointer: coarse) {
+  [data-hero-ui] form input:not([type="radio"]):not([type="checkbox"]) {
+    font-size: max(16px, var(--hero-unit));
+  }
+  [data-hero-ui] form input[type="number"] {
+    min-width: 3.5ch;
+    padding-inline: 0;
+  }
+  [data-action="cart"] {
+    font-size: clamp(12px, calc(0.89 * var(--hero-unit)), 15px);
+  }
+  [data-action="menu"] {
+    font-size: clamp(13px, var(--hero-unit), 17px);
+  }
+  [data-hero-ui] input {
+    scroll-margin-block: 48px;
+  }
+  [data-kova-footer] nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+  }
+  [data-kova-footer] .social button {
+    width: 42px;
+    height: 42px;
+  }
+}
+@media (max-width: 379px) {
+  [data-action="cart"],
+  [data-action="menu"] {
+    padding-inline: 4px;
+  }
+  .gfmark {
+    width: min(25vw, 80px);
+  }
+}
+[data-kova-footer] .gf-legal {
+  font-size: clamp(12px, calc(0.83 * var(--hero-unit)), 20px);
+  margin: calc(var(--hero-unit) * 1.6) auto;
+  width: min(65ch, calc(100vw - 36px));
+}
+[data-kova-footer] .text-foot-lead {
+  font-size: clamp(16px, 2.78vw, 72px);
+}
+[data-kova-footer] form {
+  max-width: calc(100vw - 32px);
+}
+[data-kova-footer] form input {
+  min-width: 0;
+}
+[data-kova-footer] .text-hero-note {
+  font-size: max(13px, var(--hero-unit));
+}
+[data-kova-footer] > div:has(h2) {
+  width: 100%;
+  min-width: 0;
+}
+[data-kova-footer] h2 {
+  max-width: 100%;
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  /* Keep the scene and all three landing actions reachable on short phones. */
+  [data-hero-ui] header {
+    --hero-unit: clamp(10.6px, 3.38svh, 13px);
+    padding-top: 0;
+  }
+  [data-hero-ui] header .gfmark {
+    width: clamp(60px, 11vw, 85px);
+  }
+  [data-action="cart"],
+  [data-action="menu"] {
+    padding-inline: 4px;
+  }
+  [data-hero-ui] header [data-action="cart"] {
+    font-size: 11.5px;
+  }
+  [data-hero-ui] header [data-action="menu"] {
+    font-size: 12.5px;
+  }
+  [data-hero-ui] .hero-actions {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 10px;
+    inset-inline: max(14px, 3vw);
+    bottom: max(11px, 3.8svh, env(safe-area-inset-bottom));
+    align-items: flex-end;
+  }
+  .hero-actions > :first-child {
+    max-width: 33vw;
+    font-size: 12px;
+  }
+  .hero-actions [data-action="add"] {
+    width: min(33vw, 215px);
+    height: min(6vw, 39px);
+    font-size: 12px;
+  }
+  [data-section="order"] .order-form-dock {
+    width: min(41vw, 284px);
+  }
+  [data-section="order"] .order-controls {
+    align-items: flex-end;
+    bottom: max(12px, 4svh, env(safe-area-inset-bottom));
+  }
+  [data-section="order"] .order-copy {
+    left: 0;
+    right: auto;
+    width: 49%;
+    top: 19svh;
+  }
+  [data-section="order"] .order-copy h2 {
+    font-size: min(6.5vw, 13svh);
+  }
+  [data-section="order"] form {
+    font-size: 13px;
+  }
+  [data-section="order"] form .text-hero-note {
+    font-size: 12px;
+  }
+  [data-section="order"] form button[type="submit"] {
+    font-size: 13px;
+  }
+  [data-kova-footer] {
+    --hero-unit: 14px;
+  }
+  [data-kova-footer] .text-foot-giant {
+    font-size: min(17vw, 24svh);
+  }
+  [data-kova-footer] .text-hero-body {
+    font-size: 15px;
+  }
+  [data-kova-footer] .gf-legal {
+    margin: 14px auto;
+  }
+  [data-kova-footer] > div:has(nav) {
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: space-evenly;
+    padding-inline: 15px;
+  }
+}
+@media (min-width: 640px) and (min-aspect-ratio: 9/10) and (max-width: 850px) {
+  [data-kova-footer] > div:has(nav) {
+    gap: 12px;
+    padding-inline: 20px;
+  }
+}
+.gf-socialmodal {
+  max-height: calc(100dvh - 24px);
+  max-width: calc(100vw - 24px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+.gf-socialmodal h2 {
+  font-size: clamp(40px, 13vw, 56px);
+}
+.gf-socialmodal button {
+  z-index: 2;
+  min-height: 40px;
+  min-width: 40px;
+}
+@media (max-height: 500px) {
+  .gf-socialmodal {
+    width: min(465px, 94vw);
+  }
+  .gf-socialmodal > div {
+    padding: 16px 23px 19px;
+  }
+  .gf-socialmodal .gift-reveal {
+    max-width: min(33svh, 123px);
+  }
+  .gf-socialmodal small {
+    margin-top: 7px;
+  }
+  .gf-socialmodal h2 {
+    font-size: clamp(32px, 11svh, 45px);
+    margin: 6px 0;
+  }
+  .gf-socialmodal p {
+    font-size: 14px;
+    line-height: 1.42;
+  }
+  .gf-socialmodal button {
+    right: 9px;
+    top: 9px;
+  }
+}

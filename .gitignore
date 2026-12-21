@@ -1,0 +1,48 @@
+# secrets: never committed
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+keystores/
+
+# build output
+node_modules/
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+dist/
+coverage/
+
+# audit evidence and local runs stay local (playbook 04)
+.audit-grade/
+scripts/m0/out/
+.DS_Store
+
+# Uniswap and Permit2 builds from their own profiles (contracts/foundry.toml)
+contracts/out-v3/
+contracts/out-v4/
+contracts/out-permit2/
+contracts/out-aa06/
+contracts/deployments/31337*.json
+# retired testnet deployments: records kept on this Mac only (N-014)
+contracts/deployments/retired-*/
+
+# launch kit renderer scratch
+launch-kit/.render/
+launch-kit/.zipcheck/
+
+# the mainnet site build (make-bundle --chain 4663, CI): never committed
+apps/web/out-mainnet/
+# launch kit build output: rebuilt from the committed posters by `bun launch-kit/tools/packs.ts` (byte-for-byte checked);
+# the fingerprint list launch-kit/kit/MANIFEST.sha256 is committed
+launch-kit/release-packs/
+launch-kit/kit/*.zip
+
+# demo recorder: work folders and the recorder self-test (never delivered)
+launch-kit/videos/work/
+launch-kit/videos/00-*
+launch-kit/videos/review/00-*
+# combined recorder sample: capture scratch and the old-name copies
+launch-kit/videos/samples/work/
+launch-kit/videos/samples/out/

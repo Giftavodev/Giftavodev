@@ -1,0 +1,11 @@
+node_modules/
+.next/
+out/
+HANDOFF-MANIFEST.json
+*.tsbuildinfo
+next-env.d.ts
+*.log
+.DS_Store
+.env*
+!.env.example
+

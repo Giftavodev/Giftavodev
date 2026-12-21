@@ -1,0 +1,20 @@
+{
+  "note": "Mainnet 4663 gas money plan, read by scripts/mainnet/preflight.ts. Gas units, not ETH: the preflight multiplies them by the live mainnet gas price and the margin below, so the ETH figure is always current. Deploy rows are the gas the testnet deploy really used (contracts/broadcast/*/46630, 2026-12). Operation rows are measured gas per call (docs/T9-gas.json) times a starting count for the first weeks; the counts are a sizing plan the owner can change here, not a spec rule. Signer-only roles sign off chain and need no ETH. Each role with an amount here is also a keeper alert target (alerts at 30% and 10%, Backend 5).",
+  "margin": 3,
+  "roles": {
+    "deployer": { "gas": 77777860, "why": "the five multisigs 1,589,866 (mainnet-fork rehearsal) + core deploy 70,886,710 + config execute 3,967,465 (testnet runs) + paymaster with deposit and hand-off to the admin multisig 1,333,819 (mainnet-fork rehearsal)" },
+    "gftv-deployer": { "gas": 841548, "why": "GFTV deploy (testnet run: 2 transactions)" },
+    "relayer": { "gas": 41250500, "why": "500 claims as stock x claimKeep 82,501" },
+    "keeper-a": { "gas": 20094600, "why": "300 expiry refunds x refundExpired 66,982" },
+    "keeper-b": { "gas": 6698200, "why": "100 expiry refunds x 66,982 (the second keeper acts when keeper A is late)" },
+    "bundler": { "gas": 37854500, "why": "100 account deploys x accountDeployAndTransfer bundle transaction 378,545" },
+    "paymaster-deposit": { "gas": 42838800, "why": "EntryPoint deposit: 100 sponsored account deploys x 428,388 (paid by the paymaster)" },
+    "fulfilment-operator": { "gas": 1569820, "why": "10 fulfils x 156,982 (Spend is off at launch, N-019: a small float for when it is switched on)" },
+    "guardian-1": { "gas": 2000000, "why": "about 20 tighten-only calls (pause a token, narrow a band)" },
+    "guardian-2": { "gas": 2000000, "why": "the same, from the Mac" },
+    "admin-owner-1": { "gas": 3000000, "why": "multisig owner: confirmations and executions on the five multisigs and through the timelock (the multisigs themselves are made by the deployer)" },
+    "admin-owner-2": { "gas": 3000000, "why": "the same" },
+    "admin-owner-3": { "gas": 3000000, "why": "the same" }
+  },
+  "noEth": ["policy-signer", "guard-signer", "order-signer", "paymaster-signer"]
+}

@@ -1,0 +1,22 @@
+{
+  "note": "Testnet 46630 gas budget for testnet.sh plus one week of testing. Each role is topped up to its amount by the gas split script (scripts/wallets/), and the same amounts are the keepers' alert targets (alerts at 30% and 10%, Backend 5). Sized at 0.03 gwei, three times the 0.01 gwei testnet price measured on 2026-12-13 (parent-chain data cost 0), from the gas measured on the local chain (docs/T9-gas.json and the local deploy). Amounts in ETH.",
+  "assumedGasPriceGwei": "0.03",
+  "roles": {
+    "admin-1": "0.0005",
+    "admin-2": "0.0005",
+    "admin-3": "0.0005",
+    "guardian-1": "0.0005",
+    "guardian-2": "0.0005",
+    "fulfilment-operator": "0.0015",
+    "relayer": "0.003",
+    "keeper-a": "0.003",
+    "keeper-b": "0.001",
+    "tester": "0.002",
+    "gftv-deployer": "0.0005",
+    "bundler": "0.001"
+  },
+  "deployerKeeps": "0.004",
+  "paymasterDeposit": "0.003",
+  "sponsorDailyBudget": "0.001",
+  "sponsorExitFloor": "0.001"
+}

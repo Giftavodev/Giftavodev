@@ -1,0 +1,126 @@
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out"
+libs = ["lib"]
+remappings = [
+  "forge-std/=lib/forge-std/src/",
+  "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
+  "@uniswap/v4-core/=lib/v4-core/",
+  "permit2/=lib/permit2/",
+]
+auto_detect_remappings = false
+solc_version = "0.8.28"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+via_ir = true
+# reproducible bytecode, so the post-deploy check can compare live code with the local build (playbook 02 §4)
+bytecode_hash = "none"
+cbor_metadata = false
+# tests and scripts read the Uniswap builds from their own profiles (below), and write deploy records
+fs_permissions = [
+  { access = "read", path = "./out-v3" },
+  { access = "read", path = "./out-v4" },
+  { access = "read", path = "./out-permit2" },
+  { access = "read", path = "./out-aa06" },
+  { access = "read-write", path = "./deployments" },
+  { access = "read", path = "./calendar" },
+]
+
+[fuzz]
+runs = 1000
+
+[invariant]
+runs = 256
+depth = 100
+show_metrics = true
+
+[profile.ci.invariant]
+runs = 1000
+
+# Uniswap v3 core (pinned to solc 0.7.6): used only to deploy the v3 factory and pools on testnet 46630, where none
+# exist, and in local tests. `FOUNDRY_PROFILE=v3 forge build` writes out-v3/.
+[profile.v3]
+src = "lib/v3-core/contracts"
+out = "out-v3"
+test = "lib/v3-core/contracts"
+script = "lib/v3-core/contracts"
+libs = []
+solc_version = "0.7.6"
+evm_version = "istanbul"
+via_ir = false
+optimizer = true
+optimizer_runs = 800
+bytecode_hash = "none"
+cbor_metadata = false
+
+# Uniswap v4 PoolManager (pinned to solc 0.8.26): local tests only; 46630 and 4663 already have the canonical one.
+[profile.v4]
+src = "lib/v4-core/src"
+out = "out-v4"
+test = "lib/v4-core/src"
+script = "lib/v4-core/src"
+libs = ["lib/v4-core/lib"]
+remappings = ["solmate/=lib/v4-core/lib/solmate/"]
+solc_version = "0.8.26"
+evm_version = "cancun"
+via_ir = true
+optimizer = true
+optimizer_runs = 44444444
+bytecode_hash = "none"
+cbor_metadata = false
+skip = ["test/**", "**/test/**"]
+
+# Permit2 (solc 0.8.17): local tests only; both chains already have the canonical one.
+[profile.permit2]
+src = "lib/permit2/src"
+out = "out-permit2"
+test = "lib/permit2/src"
+script = "lib/permit2/src"
+libs = ["lib/permit2/lib"]
+remappings = ["solmate/=lib/permit2/lib/solmate/"]
+solc_version = "0.8.17"
+evm_version = "london"
+via_ir = true
+optimizer = true
+optimizer_runs = 1000000
+bytecode_hash = "none"
+cbor_metadata = false
+
+# ERC-4337 v0.6 verifying paymaster (eth-infinitism v0.6.0, solc 0.8.17 as released), for the EntryPoint v0.6 and the
+# passkey account factory present on 46630 and 4663 (chain-facts T8). Local fork and testnet only; `FOUNDRY_PROFILE=aa06
+# forge build` writes out-aa06/. Giftavo writes no account or paymaster code (Backend 4).
+[profile.aa06]
+src = "lib/account-abstraction-v06/contracts/samples"
+out = "out-aa06"
+test = "lib/account-abstraction-v06/contracts/samples"
+script = "lib/account-abstraction-v06/contracts/samples"
+libs = []
+remappings = ["@openzeppelin/contracts/=lib/openzeppelin-contracts-v4/contracts/"]
+solc_version = "0.8.17"
+evm_version = "london"
+optimizer = true
+optimizer_runs = 1000000
+via_ir = false
+bytecode_hash = "none"
+cbor_metadata = false
+skip = ["**/bls/**", "**/gnosis/**", "**/TokenPaymaster.sol", "**/DepositPaymaster.sol", "**/IOracle.sol"]
+
+# Coverage only (`FOUNDRY_PROFILE=coverage forge coverage --ir-minimum --report summary`). Coverage counts contracts/src
+# alone; the deploy scripts are not deployed code, and since N-031 (the calendar in the first configuration batch) one
+# script function no longer fits the stack in the minimal-optimizer coverage build. This profile leaves the deploy
+# scripts and the two test files that test them (they run in every normal `forge test`) out of the coverage build.
+# Nothing here changes a deployed contract or a deploy: the deploy and the normal tests use the default profile.
+[profile.coverage]
+skip = [
+  "script/CheckDeploy.s.sol",
+  "script/DeployCore.sol",
+  "script/DeployMainnet.s.sol",
+  "script/DeployPaymaster.s.sol",
+  "script/DeployTestnet.s.sol",
+  "script/ExecuteConfig.s.sol",
+  "test/DeployScripts.t.sol",
+  "test/fork/Rehearsal4663.t.sol",
+]
