@@ -34,6 +34,11 @@ describe("web server", () => {
     const nf = await a.request("/nothing-here");
     expect([nf.status, await nf.text()]).toEqual([404, "nope"]);
     expect((await a.request("/")).headers.get("referrer-policy")).toBe("no-referrer");
+    const csp = (await a.request("/g/42")).headers.get("content-security-policy") ?? "";
+    expect(csp).toContain("frame-ancestors 'self'"); // the claim page cannot be framed by another site
+    expect((await a.request("/g/42")).headers.get("x-frame-options")).toBeNull(); // replaced by frame-ancestors
+    expect(csp).not.toContain("script-src"); // the 3D site's scripts, workers and blobs are not limited here
+    expect((await a.request("/")).headers.get("permissions-policy")).toContain("camera=()");
   });
   test("no path leaves the export folder", async () => {
     for (const p of ["/../outside.txt", "/%2e%2e/outside.txt", "/dashboard/../../outside.txt"]) {

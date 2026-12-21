@@ -16,6 +16,7 @@
  * Evidence: ~/.giftavo/evidence/46630-<date>-<commit>-services/ (results.json, flows.txt, the stack and keeper-b logs).
  * No link secret, key or email address is written there or printed.
  */
+import { senderProofMessage } from "../../src/services/sender-proof.ts";
 import { mkdirSync, writeFileSync, readFileSync, existsSync, copyFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { execSync, spawnSync } from "node:child_process";
@@ -207,6 +208,12 @@ const poolIdOf = async (tk: Address): Promise<Hex> => {
 const expiryMin = Number(await pub.readContract({ address: d.escrow, abi: escrowAbi, functionName: "expiryMin" }));
 
 /** F1 through the API: gift.prepare, one Permit2 signature, createGiftWithUsdg from the sender's own wallet. */
+/** The sender's 24-hour proof (audit F2): gift.prepare and pot.contributePrepare refuse without it. */
+async function senderProof(who: PrivateKeyAccount) {
+  const validUntil = BigInt((await now()) + 23 * 3600);
+  return { validUntil: validUntil.toString(), signature: await who.signMessage({ message: { raw: senderProofMessage(who.address, s.chainId, validUntil) } }) };
+}
+
 async function usdgGift(from: PrivateKeyAccount, ticker: string, usdg: bigint, o: { expiryS?: number; notBeforeS?: number; guard?: Address; txs?: string[] } = {}) {
   const link = generatePrivateKey();
   secrets.push(link.slice(2));
@@ -217,7 +224,7 @@ async function usdgGift(from: PrivateKeyAccount, ticker: string, usdg: bigint, o
   const tk = token(ticker);
   const poolId = await poolIdOf(tk);
   const prep = await api<{ entryPermit: Record<string, string>; permit2: { domain: unknown; types: unknown; primaryType: unknown; message: { nonce: string; deadline: string; permitted: { amount: string } } } }>("gift.prepare", {
-    sender: from.address, claimKey, notBefore: notBefore.toString(), expiry: expiry.toString(), guard: o.guard,
+    sender: from.address, senderProof: await senderProof(from), claimKey, notBefore: notBefore.toString(), expiry: expiry.toString(), guard: o.guard,
     usdgLegs: [{ token: tk, usdg: usdg.toString(), minRawOut: "0", poolId }],
   });
   const sig = await signTyped(from, prep.permit2);
@@ -237,7 +244,7 @@ async function stockGift(from: PrivateKeyAccount, ticker: string, raw: bigint, t
   const expiry = BigInt(t + expiryMin * 3);
   const tk = token(ticker);
   const prep = await api<{ entryPermit: Record<string, string>; permit2: { domain: unknown; types: unknown; primaryType: unknown; message: { nonce: string; deadline: string; permitted: { token: Address; amount: string }[] } } }>("gift.prepare", {
-    sender: from.address, claimKey, notBefore: String(t), expiry: expiry.toString(), stockLegs: [{ token: tk, raw: raw.toString() }],
+    sender: from.address, senderProof: await senderProof(from), claimKey, notBefore: String(t), expiry: expiry.toString(), stockLegs: [{ token: tk, raw: raw.toString() }],
   });
   const sig = await signTyped(from, prep.permit2);
   const m = prep.permit2.message;
@@ -407,7 +414,7 @@ if (want("F8")) await later("F8 chip-in: two contributions, finalised by a keepe
   const rc = await send(SD, d.group, groupAbi, "createPot", [{ claimKey: privateKeyToAccount(link).address, closeAt, giftExpiry: BigInt(expiryMin * 5), guard }, [{ token: buyTok, weightBps: 10_000n, poolId }], bigs(prep.permit)], txs);
   const potId = parseEventLogs({ abi: groupAbi, logs: rc.logs, eventName: "PotCreated" })[0]!.args.potId;
   for (const c of [SD, C1]) {
-    const cp = await api<{ entryPermit: Record<string, string>; permit2: { domain: unknown; types: unknown; primaryType: unknown; message: { permitted: { token: Address; amount: string }; nonce: string; deadline: string } } }>("pot.contributePrepare", { contributor: c.address, potId: potId.toString(), usdg: "15000000" });
+    const cp = await api<{ entryPermit: Record<string, string>; permit2: { domain: unknown; types: unknown; primaryType: unknown; message: { permitted: { token: Address; amount: string }; nonce: string; deadline: string } } }>("pot.contributePrepare", { contributor: c.address, potId: potId.toString(), usdg: "15000000", senderProof: await senderProof(c) });
     const sig = await signTyped(c, cp.permit2);
     const m = cp.permit2.message;
     await send(c, d.group, groupAbi, "contribute", [potId, 15_000_000n, bigs(cp.entryPermit), { permitted: { token: m.permitted.token, amount: BigInt(m.permitted.amount) }, nonce: BigInt(m.nonce), deadline: BigInt(m.deadline) }, sig], txs);
@@ -670,7 +677,7 @@ if (want("F11")) await step("F11 corporate action: scheduled multiplier on mock 
   await until("SPY BUY_PAUSED by the indexer's guardian", async () => (await status(spy)) === "BUY_PAUSED", 120);
   const before = await api<{ legs: { raw: string; uiAmount: string }[] }>("claim.preview", { giftId: g.giftId.toString() });
   let refused = false;
-  await api("gift.prepare", { sender: SC.address, claimKey: fresh(), notBefore: "0", expiry: String((await now()) + expiryMin * 2), usdgLegs: [{ token: spy, usdg: "20000000", minRawOut: "0", poolId: await poolIdOf(spy) }] }).catch(() => (refused = true));
+  await api("gift.prepare", { sender: SC.address, senderProof: await senderProof(SC), claimKey: fresh(), notBefore: "0", expiry: String((await now()) + expiryMin * 2), usdgLegs: [{ token: spy, usdg: "20000000", minRawOut: "0", poolId: await poolIdOf(spy) }] }).catch(() => (refused = true));
   expect(refused, "a new SPY gift was allowed while BUY_PAUSED");
   await until("the multiplier in effect", async () => (await now()) > eff, window + 180, 5_000);
   const after = await api<{ legs: { raw: string; uiAmount: string }[] }>("claim.preview", { giftId: g.giftId.toString() });

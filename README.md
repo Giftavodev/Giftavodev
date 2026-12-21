@@ -135,13 +135,19 @@ flowchart TB
 
 ## Contracts
 
-Solidity 0.8.28 with Foundry, in [`contracts/src/`](contracts/src), deployed on Robinhood Chain testnet 46630 from
-exactly that source (build commit `eeb66b3`, tag `v0.2.0-testnet`, in the private build history); the addresses below
+Solidity 0.8.28 with Foundry, in [`contracts/src/`](contracts/src). Testnet 46630 runs deployment 3, built from the
+source at build commit `eeb66b3` (tag `v0.2.0-testnet`, in the private build history); the addresses below
 come from its deployment record, [`contracts/deployments/46630-addresses.json`](contracts/deployments/46630-addresses.json). Nothing is upgradeable; every setting change goes through a timelock (48 hours on
 mainnet, 0 seconds on testnet so tests never wait).
 
 > **Testnet deployment 3.** Every setting is read back from chain by `check-deploy`, and every contract is
-> source-verified on Sourcify, so the code at each address can be compared with `contracts/src`.
+> source-verified on Sourcify against that build commit.
+>
+> **Testnet deployment 3 predates three contract fixes** from the final review (2026-12-21), now in `contracts/src`:
+> the card sale's pools are part of the signed claim, a group pot must reach the $10 gift minimum before it becomes a
+> gift, and a monthly plan's amount is checked against the gift range at every run. Testnet stays on deployment 3;
+> the mainnet deployment is built from the fixed contracts. The site and services detect which claim format each
+> deployment uses.
 
 | Contract | What it does | Testnet 46630 |
 | --- | --- | --- |

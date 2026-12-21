@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { network, settings, ROOT, PORTS } from "../lib/config.ts";
 import { logger } from "../lib/log.ts";
 import { webApp } from "./server.ts";
-import { webConfig } from "../api/server.ts";
+import { API_IDLE_TIMEOUT_S, webConfig } from "../api/server.ts";
 import { checkSite } from "./site-check.ts";
 import { existsSync, readFileSync } from "node:fs";
 
@@ -34,5 +34,7 @@ const app = webApp({
   countryHeader: process.env.WEB_COUNTRY_HEADER || null,
   localConfig: () => webConfig(s),
 });
-Bun.serve({ hostname: "127.0.0.1", port, fetch: app.fetch });
+// the same idle time as the API it forwards to (audit 2026-12-21: at Bun's 10 s default a slow /status build behind it
+// made the web process close nginx's connection, a 502)
+Bun.serve({ hostname: "127.0.0.1", port, idleTimeout: API_IDLE_TIMEOUT_S, fetch: app.fetch });
 log.info("web app listening", { port, outDir, network: s.network });

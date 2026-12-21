@@ -46,6 +46,7 @@ export default function Details({
   const [step, set] = useState(holding ? "Spend" : "");
   const [error, warn] = useState(""),
     [pin, code] = useState(""),
+    [agreed, agree] = useState(false), // Overview 9: the recipient's plain statement
     [link] = useState(g.link || ""),
     [email, mail] = useState(""),
     [holder, name] = useState(""),
@@ -123,6 +124,7 @@ export default function Details({
       return warn("This gift is no longer available.");
     if (guard && !/^\d{6}$/.test(pin.trim()))
       return warn("Enter the six-digit code from your email.");
+    if (!holding && !agreed) return warn(live.PLACE_WARN);
     if (step !== "Keep" && !balance)
       return warn("Choose at least one Stock Token.");
     if (step === "Split" && chosen.length !== 1)
@@ -535,6 +537,16 @@ export default function Details({
                 value={pin}
                 onChange={(e) => code(e.target.value)}
               />
+            </label>
+          )}
+          {!holding && (
+            <label className="boxLine">
+              <input
+                type="checkbox"
+                checked={agreed}
+                onChange={(e) => agree(e.target.checked)}
+              />
+              {live.PLACE_RECIPIENT}
             </label>
           )}
           <button

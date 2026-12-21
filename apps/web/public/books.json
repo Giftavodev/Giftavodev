@@ -127,7 +127,7 @@
     "sections": [
       [
         "How does the guard work?",
-        "The proposed email guard adds a one-time code to the claim. It is optional up to $250 and required above that amount. The code service needs to be available for a guarded claim. In the dashboard, use a separate gift code you choose and share yourself."
+        "The email guard adds a one-time code to the claim. It is optional up to $250 and required above that amount. The code service needs to be available for a guarded claim. When the gift is opened, the code goes to the recipient's email."
       ],
       [
         "What protects a claim?",

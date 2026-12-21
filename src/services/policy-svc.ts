@@ -9,6 +9,7 @@
  *              in the velocity table by UTC day of chain time
  *   caps       $10 minimum and the per-gift cap read from the registry; the guard is required above $250
  */
+import { senderProofOk, type SenderProof } from "./sender-proof.ts";
 import { randomBytes } from "node:crypto";
 import { getAddress, keccak256, encodeAbiParameters, type Address, type Hex } from "viem";
 import type { PrivateKeyAccount } from "viem/accounts";
@@ -29,7 +30,7 @@ const centsToUsdg = (c: number) => (BigInt(c) * USDG) / 100n;
 
 export class PolicyRefused extends Error {
   constructor(
-    readonly code: "region" | "location_unknown" | "screening" | "velocity" | "amount" | "token" | "schedule_cap",
+    readonly code: "region" | "location_unknown" | "screening" | "velocity" | "amount" | "token" | "schedule_cap" | "sender_proof",
     msg: string,
   ) {
     super(msg);
@@ -102,6 +103,14 @@ export class PolicyService {
     }
   }
 
+  /**
+   * Only the sender's own wallet may spend the sender's gift limits (audit 2026-12-21, F2): a 24-hour signed proof
+   * (sender-proof.ts), checked after region, screening and caps, before the limits are counted.
+   */
+  async requireSenderProof(sender: Address, proof: SenderProof | undefined) {
+    if (!(await senderProofOk(this.ctx, sender, proof))) throw new PolicyRefused("sender_proof", "Confirm with your wallet that it is yours, then try again.");
+  }
+
   async amountCaps(usd: bigint) {
     const max = await this.ctx.chain.pub.readContract({ address: this.ctx.d.registry, abi: registryAbi, functionName: "giftUsdgMax" });
     const min = await this.ctx.chain.pub.readContract({ address: this.ctx.d.registry, abi: registryAbi, functionName: "giftUsdgMin" });
@@ -127,12 +136,13 @@ export class PolicyService {
   }
 
   /** gift.prepare: the checks, then an EntryPermit for GiftEscrow. `usd` is the gift's USD value (6 decimals). */
-  async prepareGift(p: { sender: Address; country: string | null; tokens: Address[]; amounts: bigint[]; usd: bigint; scheduled?: "send" | null }) {
+  async prepareGift(p: { sender: Address; country: string | null; tokens: Address[]; amounts: bigint[]; usd: bigint; scheduled?: "send" | null; senderProof?: SenderProof }) {
     const geo = this.geofence(p.country);
     await this.requireGiftable(p.tokens);
     const screening = await this.screen(p.sender);
     await this.amountCaps(p.usd);
     if (p.scheduled === "send" && p.usd > centsToUsdg(GIFT.sendItForMeCapCents)) throw new PolicyRefused("schedule_cap", "\"Send it for me\" gifts hold at most $250.");
+    await this.requireSenderProof(p.sender, p.senderProof);
     await this.velocity(p.sender, p.usd, true, false);
     const guardRequired = PolicyService.guardRequired(p.usd);
     const permit = await this.sign("escrow", p.sender, hashLegs(p.tokens, p.amounts), p.usd, guardRequired, geo, screening);
@@ -149,9 +159,10 @@ export class PolicyService {
     return { permit: await this.sign("group", p.organiser, hashLegs(p.tokens, p.weights), max, PolicyService.guardRequired(max), geo, screening) };
   }
 
-  async prepareContribution(p: { contributor: Address; country: string | null; potId: bigint; usdg: bigint; guardRequired: boolean }) {
+  async prepareContribution(p: { contributor: Address; country: string | null; potId: bigint; usdg: bigint; guardRequired: boolean; senderProof?: SenderProof }) {
     const geo = this.geofence(p.country);
     const screening = await this.screen(p.contributor);
+    await this.requireSenderProof(p.contributor, p.senderProof);
     await this.velocity(p.contributor, p.usdg, false, false);
     const legs = keccak256(encodeAbiParameters([{ type: "uint256" }, { type: "uint256" }], [p.potId, p.usdg]));
     const permit = await this.sign("group", p.contributor, legs, p.usdg, p.guardRequired, geo, screening);

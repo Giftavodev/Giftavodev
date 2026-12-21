@@ -19,6 +19,7 @@ docs/DEPLOY-PROD.md
 docs/LEGAL-BRIEF.md
 docs/legal/
 docs/AUDIT-BRIEF.md
+docs/AUDIT-FINAL.md
 docs/KEY-CEREMONY.md
 docs/FRONTEND-GAPS.md
 docs/FRONTEND-MAP.md

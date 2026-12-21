@@ -60,7 +60,12 @@ export function webApp(o: WebOptions) {
   const security = (h: Headers) => {
     h.set("x-content-type-options", "nosniff");
     h.set("referrer-policy", "no-referrer");
-    h.set("x-frame-options", "SAMEORIGIN");
+    // framing: CSP frame-ancestors only (x-frame-options beside it makes Firefox log a warning; browser check)
+    h.delete("x-frame-options");
+    // audit 2026-12-21: framing, base and plugin limits only; scripts, workers, WebGL and blobs stay as the boss's site
+    // needs them (a script policy waits for a full browser check on all three engines)
+    h.set("content-security-policy", "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'");
+    h.set("permissions-policy", "camera=(), microphone=(), geolocation=(), payment=()");
     h.delete("server");
   };
 

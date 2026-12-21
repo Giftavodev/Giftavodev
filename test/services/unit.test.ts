@@ -235,3 +235,41 @@ describe("claim-relayer heartbeat (status page: not 'late' just because no claim
     expect(main).toContain('loop("claim-relayer heartbeat", 60_000, () => svc.relayer.heartbeat());');
   });
 });
+
+describe("sponsored gas fields are bounded (audit 2026-12-21: paymaster budget drain)", () => {
+  const gasPrice = 10_000_000n; // testnet today: 0.01 gwei
+  const honest = { callGasLimit: 400_000n, verificationGasLimit: 2_000_000n, preVerificationGas: 400_000n, maxFeePerGas: gasPrice * 3n + 1_000_000n, maxPriorityFeePerGas: 1_000_000n };
+  test("the dashboard's own operation passes", async () => {
+    const { SponsorService } = await import("../../src/services/sponsor-svc.ts");
+    expect(SponsorService.gasProblem(honest, gasPrice)).toBeNull();
+  });
+  test("inflated pre-verification gas, priority fee or max fee is refused", async () => {
+    const { SponsorService } = await import("../../src/services/sponsor-svc.ts");
+    expect(SponsorService.gasProblem({ ...honest, preVerificationGas: 4_000_000n }, gasPrice)).toMatch(/gas limits/);
+    expect(SponsorService.gasProblem({ ...honest, callGasLimit: 5_000_000n }, gasPrice)).toMatch(/gas limits/);
+    expect(SponsorService.gasProblem({ ...honest, maxFeePerGas: 100_000_000_000n, maxPriorityFeePerGas: 100_000_000_000n }, gasPrice)).toMatch(/priority fee/);
+    expect(SponsorService.gasProblem({ ...honest, maxFeePerGas: 100_000_000_000n }, gasPrice)).toMatch(/far above/);
+  });
+  test("the count, the budget and the record are written under one lock", async () => {
+    const src = await Bun.file(new URL("../../src/services/sponsor-svc.ts", import.meta.url)).text();
+    expect(src).toContain("pg_advisory_xact_lock(hashtext('giftavo-sponsor-ledger'))");
+  });
+});
+
+describe("the public status page is cached (audit 2026-12-21)", () => {
+  test("two requests inside the window use one build; the routes use the cached one", async () => {
+    const { statusDataCached } = await import("../../src/api/server.ts");
+    let reads = 0;
+    const svc = {
+      ctx: { kp: "t:", s: { network: "local", chainId: 1, cardSpend: false }, chain: { pub: { getBlockNumber: async () => (reads++, 1n), getBlock: async () => ({ timestamp: 1n }) } }, redis: { get: async () => null } },
+      price: { views: async () => [], tokens: [] },
+      sponsor: null,
+    };
+    await Promise.all([statusDataCached(svc as never), statusDataCached(svc as never)]);
+    await statusDataCached(svc as never);
+    expect(reads).toBe(1);
+    const src = await Bun.file(new URL("../../src/api/server.ts", import.meta.url)).text();
+    expect(src).toContain("statusHtml(await statusDataCached(svc))");
+    expect(src).toContain("ser(await statusDataCached(svc))");
+  });
+});

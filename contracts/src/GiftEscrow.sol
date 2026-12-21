@@ -30,7 +30,7 @@ contract GiftEscrow is IGiftEscrow, Governed, EIP712, ReentrancyGuardTransient {
     uint256 public constant SPEND_ALL = type(uint256).max;
 
     bytes32 public constant CLAIM_TYPEHASH = keccak256(
-        "Claim(uint256 giftId,address recipient,uint256 cardUsdg,bytes32 orderHash,bytes32 sellOrderHash,uint256 sellLimit,bool fallbackKeep,uint256 deadline)"
+        "Claim(uint256 giftId,address recipient,uint256 cardUsdg,bytes32 orderHash,bytes32 sellOrderHash,bytes32 sellPoolsHash,uint256 sellLimit,bool fallbackKeep,uint256 deadline)"
     );
 
     // Permit2 witnesses: the hash of the gift parameters, so a signature cannot pay for a different gift.
@@ -86,7 +86,8 @@ contract GiftEscrow is IGiftEscrow, Governed, EIP712, ReentrancyGuardTransient {
         bytes32 orderHash;
         /// @dev Leg indices to sell, in order. A fixed card amount sells from exactly one leg.
         uint256[] sellOrder;
-        /// @dev The allowlisted pool for each leg in `sellOrder`. Not signed: the signed `sellLimit` and the band bound it.
+        /// @dev The allowlisted pool for each leg in `sellOrder`. Signed with the rest (`sellPoolsHash`), so a submitter
+        ///      cannot pass other pools and force a Spend into the Keep fallback.
         bytes32[] sellPools;
         uint256 sellLimit;
         bool fallbackKeep;
@@ -427,6 +428,7 @@ contract GiftEscrow is IGiftEscrow, Governed, EIP712, ReentrancyGuardTransient {
                     a.cardUsdg,
                     a.orderHash,
                     keccak256(abi.encodePacked(a.sellOrder)),
+                    keccak256(abi.encodePacked(a.sellPools)),
                     a.sellLimit,
                     a.fallbackKeep,
                     a.deadline

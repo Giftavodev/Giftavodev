@@ -153,7 +153,7 @@ describe.skipIf(!FORK)("keepers on the local chain (B4, F6)", () => {
     await expect(h.svc.link.putPotContact({ potId, guardEmail: email, signature: sig })).rejects.toThrow("already set");
     for (const i of [10, 11]) {
       const c = h.user(i);
-      const cp = (await h.api().pot.contributePrepare({ contributor: c.address, potId: potId.toString(), usdg: "15000000" })) as { entryPermit: Record<string, string>; permit2: { domain: unknown; types: unknown; primaryType: unknown; message: { permitted: { token: Address; amount: string }; nonce: string; deadline: string } } };
+      const cp = (await h.api().pot.contributePrepare({ contributor: c.address, potId: potId.toString(), usdg: "15000000", senderProof: await h.senderProof(c.address) })) as { entryPermit: Record<string, string>; permit2: { domain: unknown; types: unknown; primaryType: unknown; message: { permitted: { token: Address; amount: string }; nonce: string; deadline: string } } };
       const sig = await h.signTyped(c, cp.permit2);
       const m = cp.permit2.message;
       await h.send(c, h.d.group, groupAbi, "contribute", [potId, 15_000_000n, h.bigs(cp.entryPermit), { permitted: { token: m.permitted.token, amount: BigInt(m.permitted.amount) }, nonce: BigInt(m.nonce), deadline: BigInt(m.deadline) }, sig]);

@@ -501,6 +501,63 @@ contract Rehearsal4663Test is Base, PaymasterCore {
         assertEq(p.pulled, 51.25e6 * 2);
     }
 
+    /// Final audit fixes (2026-12-21), on the real chain's pools and feeds with the spec values: (1) the card sale's
+    /// pools are signed by the link, so a submitter cannot swap them; (2) a pot below the $10 gift minimum cannot be
+    /// finalised and its contributor withdraws; (3) a plan's gift range is checked again at every run.
+    function test_rehearsal_finalAuditFixes() public {
+        // (1) signed sell pools
+        uint256 g = _createUsdgGift(_params(claimKey), _buyLegs1(tokens[NVDA], 60e6, nvdaPool), false);
+        GiftEscrow.ClaimArgs memory a = _spendArgs(g, 20e6, escrow.giftLegs(g)[0].raw);
+        bytes memory sig = _claimSig(a, claimPk);
+        ICardRedeemer.OrderPermit memory op = _orderPermit(a.orderHash, account, 20e6);
+        bytes32 real = a.sellPools[0];
+        a.sellPools[0] = keccak256("another pool");
+        vm.expectRevert(GiftEscrow.BadLinkSignature.selector);
+        escrow.claim(a, sig, "", op);
+        a.sellPools[0] = real;
+        uint256 orders = redeemer.nextOrderId();
+        escrow.claim(a, sig, "", op);
+        assertEq(redeemer.nextOrderId(), orders + 1, "the card leg ran on the signed pool");
+
+        // (2) the pot minimum
+        uint256 pk = uint256(keccak256("rehearsal dana"));
+        deal(USDG, vm.addr(pk), 100e6);
+        vm.prank(vm.addr(pk));
+        IERC20(USDG).approve(PERMIT2, type(uint256).max);
+        uint64 closeAt = uint64(vm.getBlockTimestamp() + 1 days);
+        uint256 pot = _pot(vm.addr(pk), closeAt);
+        _contribute(pot, pk, 5e6);
+        vm.warp(closeAt);
+        _toOpen();
+        vm.prank(keeper);
+        vm.expectRevert(abi.encodeWithSelector(GroupGift.BelowGiftMinimum.selector, 5e6));
+        group.finalize(pot);
+        vm.prank(vm.addr(pk));
+        group.withdrawContribution(pot);
+        assertEq(IERC20(USDG).balanceOf(vm.addr(pk)), 100e6);
+
+        // (3) the plan's range at every run
+        uint256 start = vm.getBlockTimestamp();
+        vm.prank(sender);
+        IAllowanceTransfer(PERMIT2).approve(USDG, address(recurring), uint160(51.25e6 * 3), uint48(start + 365 days));
+        uint256 planId = this.plan(28 days);
+        EntryPermits.EntryPermit memory ep0 = _runPermit(planId, 0);
+        vm.prank(keeper);
+        assertTrue(recurring.run(planId, 0, ep0));
+        (address seq, uint256 lb, uint256 hb, address ps, uint256 mx, address gs) = (
+            registry.sequencerFeed(), registry.liveBandBps(), registry.heldBandBps(), registry.policySigner(),
+            registry.giftUsdgMax(), registry.guardSigner()
+        );
+        vm.prank(timelock);
+        registry.setSettings(seq, lb, hb, ps, 50e6 + 1, mx, gs);
+        vm.warp(start + 28 days);
+        _toOpen();
+        EntryPermits.EntryPermit memory ep1 = _runPermit(planId, 1);
+        vm.prank(keeper);
+        vm.expectRevert(abi.encodeWithSelector(RecurringGift.GiftAmount.selector, 50e6));
+        recurring.run(planId, 0, ep1);
+    }
+
     function plan(uint64 period) external returns (uint256) {
         RecurringGift.RotationLeg[] memory r = new RecurringGift.RotationLeg[](1);
         r[0] = RecurringGift.RotationLeg({token: tokens[NVDA], poolId: nvdaPool});

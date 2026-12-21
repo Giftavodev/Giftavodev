@@ -12,6 +12,7 @@ import { logger } from "../lib/log.ts";
 import { b } from "../db/db.ts";
 import type { Ctx } from "../lib/ctx.ts";
 import type { Closure } from "../../packages/config/calendar.ts";
+import { IssuerPrices } from "../lib/issuer-price.ts";
 
 const v3PoolAbi = [
   { type: "function", name: "slot0", stateMutability: "view", inputs: [], outputs: [{ name: "sqrtPriceX96", type: "uint160" }, { name: "tick", type: "int24" }, { name: "a", type: "uint16" }, { name: "b", type: "uint16" }, { name: "c", type: "uint16" }, { name: "d", type: "uint8" }, { name: "e", type: "bool" }] },
@@ -40,6 +41,10 @@ export type TokenView = RegimeResult & {
   pool: Address | null;
   poolFeePips: number | null;
   gapBps: number | null;
+  /** the issuer's public token price, 18 decimals (mainnet only; null: not read or not usable) */
+  issuerPrice: bigint | null;
+  issuerGapBps: number | null;
+  /** fires on a gap above 2% outside HELD between the feed and the pool, or the feed and the issuer's price */
   sentinel: boolean;
   /** the issuer's pause flag as read from the registry's pause flag source; null: unreadable */
   pauseFlag: boolean | null;
@@ -55,7 +60,12 @@ export class PriceService {
   #poolFixed = new Map<Address, { t0: Address; fee: number }>(); // pool -> token0 and fee (fixed at creation)
   #router: { grace: number; window: number; held: number } | null = null;
 
-  constructor(readonly ctx: Ctx) {}
+  /** the sentinel's issuer comparison: on mainnet only, where the chain's tokens are the issuer's own */
+  readonly issuer: IssuerPrices | null;
+
+  constructor(readonly ctx: Ctx, issuer?: IssuerPrices | null) {
+    this.issuer = issuer !== undefined ? issuer : ctx.s.network === "mainnet" ? new IssuerPrices() : null;
+  }
 
   get tokens(): Address[] {
     return this.ctx.d.tokens.map((t) => getAddress(t));
@@ -198,6 +208,8 @@ export class PriceService {
       poolFee = pp?.fee ?? null;
     }
     const gap = refPrice !== null && poolPrice !== null ? gapBps(refPrice, poolPrice) : null;
+    const issuerPrice = this.issuer && refPrice !== null ? await this.issuer.price(this.tickerOf(token), now).catch(() => null) : null;
+    const issuerGap = refPrice !== null && issuerPrice !== null ? gapBps(refPrice, issuerPrice) : null;
     return {
       ...r,
       token,
@@ -215,7 +227,11 @@ export class PriceService {
       pool,
       poolFeePips: poolFee,
       gapBps: gap,
-      sentinel: refPrice !== null && poolPrice !== null && sentinelFires(r.label, refPrice, poolPrice),
+      issuerPrice,
+      issuerGapBps: issuerGap,
+      sentinel:
+        (refPrice !== null && poolPrice !== null && sentinelFires(r.label, refPrice, poolPrice)) ||
+        (refPrice !== null && issuerPrice !== null && sentinelFires(r.label, refPrice, issuerPrice)),
       pauseFlag,
       maxUsdgPerSwap: cfg.maxUsdgPerSwap,
       heartbeat: Number(cfg.heartbeat),

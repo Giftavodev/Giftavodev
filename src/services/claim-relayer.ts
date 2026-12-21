@@ -8,15 +8,29 @@
  */
 export type BindArgs = { planId: bigint; linkSignature: Hex; guardSignature?: Hex };
 import { randomInt, createHash, timingSafeEqual } from "node:crypto";
-import { getAddress, type Hex } from "viem";
+import { encodePacked, getAddress, keccak256, recoverMessageAddress, recoverTypedDataAddress, type Hex } from "viem";
 import type { PrivateKeyAccount } from "viem/accounts";
 import { escrowAbi, recurringAbi } from "../../packages/abi/generated.ts";
-import { bindTypes, claimMessage, claimTypes, domain, NO_ORDER, type ClaimArgs, type OrderPermit } from "../lib/eip712.ts";
+import { bindTypes, claimShapeOf, claimTyped, domain, NO_ORDER, type ClaimArgs, type ClaimShape, type OrderPermit } from "../lib/eip712.ts";
 import { chainNow, txShort, type Sender } from "../lib/chain.ts";
 import { logger } from "../lib/log.ts";
 import { LinkService } from "./link-svc.ts";
 import { giftByChainId, giftRowId } from "./gifts.ts";
 import type { Ctx } from "../lib/ctx.ts";
+
+/** What the gift link key signs to ask for a claim code (the site signs the same bytes: giftlink.js). */
+export const guardStartMessage = (giftId: bigint): Hex => keccak256(encodePacked(["string", "uint256"], ["giftavo guard code", giftId]));
+const NOT_THE_LINK = "open the gift link again on this device: this request is not signed by the gift link";
+/** The code request is signed by the gift's link key. */
+export const signedByLinkForCode = async (giftId: bigint, claimKey: string, signature: Hex): Promise<boolean> => {
+  const signer = await recoverMessageAddress({ message: { raw: guardStartMessage(giftId) }, signature }).catch(() => null);
+  return !!signer && getAddress(signer) === getAddress(claimKey);
+};
+/** The claim is signed by the gift's link key (the voucher the escrow will check). */
+export const signedByLinkForClaim = async (chainId: number, escrow: `0x${string}`, args: ClaimArgs, claimKey: string, signature: Hex, shape: ClaimShape = "current"): Promise<boolean> => {
+  const signer = await recoverTypedDataAddress({ domain: domain("GiftEscrow", chainId, escrow), ...claimTyped(shape, args), signature }).catch(() => null);
+  return !!signer && getAddress(signer) === getAddress(claimKey);
+};
 
 export const CODE_TTL_S = 10 * 60;
 export const CODE_ATTEMPTS = 5;
@@ -30,6 +44,12 @@ export class RelayError extends Error {}
 const hashCode = (giftId: bigint, code: string) => createHash("sha256").update(`${giftId}:${code}`).digest();
 
 export class ClaimRelayer {
+  #shape: ClaimShape | null = null;
+  /** The voucher this deployment's escrow checks (escrows deployed before the final audit fix do not sign the pools). */
+  async claimShape(): Promise<ClaimShape> {
+    if (!this.#shape) this.#shape = claimShapeOf(await this.ctx.chain.pub.readContract({ address: this.ctx.d.escrow, abi: escrowAbi, functionName: "CLAIM_TYPEHASH" }));
+    return this.#shape;
+  }
   readonly log = logger("claim-relayer");
   readonly link: LinkService;
 
@@ -62,9 +82,13 @@ export class ClaimRelayer {
     await this.ctx.redis.set(`${this.ctx.kp}hb:claim-relayer`, String(Date.now()), "EX", 3600);
   }
 
-  /** claim.guard.start: emails a 6-digit code to the guard email. */
-  async guardStart(giftId: bigint) {
-    await this.#guardedGift(giftId);
+  /**
+   * claim.guard.start: emails a 6-digit code to the guard email. Only the holder of the gift link may ask: the request
+   * is signed by the link key (audit 2026-12-21: anyone knowing a gift id could use up its 5 codes a day).
+   */
+  async guardStart(giftId: bigint, signature: Hex) {
+    const g = await this.#guardedGift(giftId);
+    if (!(await signedByLinkForCode(giftId, g.claimKey, signature))) throw new GuardError(NOT_THE_LINK);
     const to = await this.link.contact(giftId, "guard");
     if (!to) throw new GuardError("the sender has not set the recipient's email for this gift");
     const sends = await this.ctx.redis.incr(this.#k(giftId, "sends"));
@@ -79,9 +103,13 @@ export class ClaimRelayer {
   }
 
   /** claim.guard.verify: on the right code, the guard signature over this exact Claim. */
-  async guardVerify(giftId: bigint, code: string, args: ClaimArgs): Promise<Hex> {
+  async guardVerify(giftId: bigint, code: string, args: ClaimArgs, linkSignature: Hex): Promise<Hex> {
     if (args.giftId !== giftId) throw new GuardError("the claim is for another gift");
-    await this.#guardedGift(giftId);
+    const g = await this.#guardedGift(giftId);
+    // the link's own signature over this exact claim, before any try is counted (audit 2026-12-21: a stranger could
+    // burn the recipient's tries)
+    const shape = await this.claimShape();
+    if (!(await signedByLinkForClaim(this.ctx.s.chainId, this.ctx.d.escrow, args, g.claimKey, linkSignature, shape))) throw new GuardError(NOT_THE_LINK);
     const tries = await this.ctx.redis.incr(this.#k(giftId, "tries"));
     await this.ctx.redis.expire(this.#k(giftId, "tries"), CODE_TTL_S);
     const want = await this.ctx.redis.get(this.#k(giftId, "code"));
@@ -93,7 +121,7 @@ export class ClaimRelayer {
     const ok = /^\d{6}$/.test(code) && timingSafeEqual(hashCode(giftId, code), Buffer.from(want, "hex"));
     if (!ok) throw new GuardError("that code is not right");
     await this.ctx.redis.del(this.#k(giftId, "code"));
-    const sig = await this.guardSigner.signTypedData({ domain: domain("GiftEscrow", this.ctx.s.chainId, this.ctx.d.escrow), types: claimTypes, primaryType: "Claim", message: claimMessage(args) });
+    const sig = await this.guardSigner.signTypedData({ domain: domain("GiftEscrow", this.ctx.s.chainId, this.ctx.d.escrow), ...claimTyped(shape, args) });
     this.log.info("guard approved a claim", { gift: giftId.toString() });
     this.#approved.set(giftId.toString(), getAddress(args.recipient));
     return sig;

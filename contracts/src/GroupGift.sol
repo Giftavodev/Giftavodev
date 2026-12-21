@@ -93,6 +93,7 @@ contract GroupGift is Governed, EIP712, ReentrancyGuardTransient {
     error PotClosed();
     error PotVoid();
     error BelowMinimum();
+    error BelowGiftMinimum(uint256 total);
     error AboveGiftCap();
     error NothingToWithdraw();
     error NotOrganiser();
@@ -214,6 +215,9 @@ contract GroupGift is Governed, EIP712, ReentrancyGuardTransient {
         if (msg.sender != pot.organiser && block.timestamp < pot.closeAt) revert NotOrganiser();
         if (isVoid(potId)) revert PotVoid();
         uint256 total = pot.total;
+        // a pot becomes a gift, so it meets the gift minimum (Backend 10, "Dust gift spam": "$10 minimum"); below it the
+        // pot stays open and every contributor can still withdraw
+        if (total < registry.giftUsdgMin()) revert BelowGiftMinimum(total);
         pot.state = PotState.FINALIZED;
         pot.finalTotal = total;
         pot.finalContributors = pot.contributors;

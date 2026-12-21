@@ -251,6 +251,48 @@ contract RecurringGiftTest is Base {
         recurring.run(planId, 0, ep);
     }
 
+    /// @notice Final audit (2026-12-21): each period is a new entry, so the gift range is checked again at every run
+    ///         (Backend 3.6, "screening and caps are checked again"). A plan made inside the range stops running when the
+    ///         timelock raises the minimum above it, and runs again when the range takes it back; nothing is pulled while
+    ///         it is refused. A plan outside the range cannot be made.
+    function test_plan_giftRangeCheckedAtEveryRun() public {
+        uint256 planId = _plan(3, 51.25e6 * 3);
+        _run(planId, 0);
+        _warpTo(start + PERIOD);
+        vm.prank(timelock);
+        registry.setSettings(address(seqFeed), 100, 300, policySigner, MONTHLY + 1, 1000e6, guardSigner);
+        EntryPermits.EntryPermit memory ep = _runPermit(planId, 1);
+        uint256 before = usdg.balanceOf(sender);
+        vm.expectRevert(abi.encodeWithSelector(RecurringGift.GiftAmount.selector, MONTHLY));
+        recurring.run(planId, 0, ep);
+        assertEq(usdg.balanceOf(sender), before);
+        vm.prank(timelock);
+        registry.setSettings(address(seqFeed), 100, 300, policySigner, 10e6, MONTHLY - 1, guardSigner);
+        vm.expectRevert(abi.encodeWithSelector(RecurringGift.GiftAmount.selector, MONTHLY));
+        recurring.run(planId, 0, ep);
+        vm.prank(timelock);
+        registry.setSettings(address(seqFeed), 100, 300, policySigner, 10e6, 1000e6, guardSigner);
+        _run(planId, 1);
+
+        // made outside the range: refused at createPlan
+        vm.prank(timelock);
+        registry.setSettings(address(seqFeed), 100, 300, policySigner, MONTHLY + 1, 1000e6, guardSigner);
+        RecurringGift.RotationLeg[] memory r = new RecurringGift.RotationLeg[](1);
+        r[0] = RecurringGift.RotationLeg({token: address(nvda), poolId: nvdaPool});
+        address[] memory tokens = new address[](1);
+        tokens[0] = address(nvda);
+        uint256[] memory amounts = new uint256[](1);
+        amounts[0] = MONTHLY;
+        EntryPermits.EntryPermit memory cp =
+            _entryPermit(sender, EntryPermits.legsHash(tokens, amounts), MONTHLY, false, address(recurring));
+        RecurringGift.PlanParams memory p = RecurringGift.PlanParams({
+            claimKey: claimKey, period: PERIOD, count: 2, usdgPerPeriod: MONTHLY, totalLimit: 200e6, giftExpiry: 30 days, guard: address(0)
+        });
+        vm.prank(sender);
+        vm.expectRevert(abi.encodeWithSelector(RecurringGift.GiftAmount.selector, MONTHLY));
+        recurring.createPlan(p, r, cp);
+    }
+
     function test_bind_guardedPlan_andEndedRefusals() public {
         (RecurringGift.RotationLeg[] memory r, bytes32 lh) = _rotation();
         EntryPermits.EntryPermit memory ep = _entryPermit(sender, lh, MONTHLY, true, address(recurring));

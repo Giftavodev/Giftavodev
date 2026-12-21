@@ -42,6 +42,7 @@ const windowUnit = () =>
 export function PotJoin({ panel, go, reload }) {
   const [pot, set] = useState(null),
     [chip, add] = useState(20),
+    [agreed, agree] = useState(false),
     [error, warn] = useState(""),
     [busy, wait] = useState(false);
   useEffect(() => {
@@ -57,6 +58,7 @@ export function PotJoin({ panel, go, reload }) {
         e.preventDefault();
         if (!(+chip >= min) || round(+chip) !== +chip)
           return warn("Chip in at least " + money(min) + ".");
+        if (!agreed) return warn(live.PLACE_WARN);
         wait(true);
         try {
           await live.contribute(panel.pot, +chip);
@@ -86,6 +88,14 @@ export function PotJoin({ panel, go, reload }) {
           min={min}
           onChange={(e) => add(e.target.value)}
         />
+      </label>
+      <label className="boxLine">
+        <input
+          type="checkbox"
+          checked={agreed}
+          onChange={(e) => agree(e.target.checked)}
+        />
+        {live.PLACE_SENDER}
       </label>
       {error && <p role="alert">{error}</p>}
       <button
@@ -118,6 +128,7 @@ export default function Wrap({ d, panel, go, reload }) {
   const [hold, set] = useState([
     { i: panel.asset || 0, v: panel.amount || 50 },
   ]);
+  const [agreed, agree] = useState(false); // Overview 9: the sender's plain statement
   const [days, expiry] = useState(30),
     [start, schedule] = useState(""),
     [code, protect] = useState(""),
@@ -206,6 +217,7 @@ export default function Wrap({ d, panel, go, reload }) {
       return;
     }
     if (busy) return;
+    if (!agreed) return warn(live.PLACE_WARN);
     if (
       d.usd < debit ||
       (fromHoldings && legs.some(([i, v]) => d.holdings[i] < v))
@@ -564,6 +576,14 @@ export default function Wrap({ d, panel, go, reload }) {
               : ""}
             Your wallet asks you to confirm the payment.
           </p>
+          <label className="boxLine">
+            <input
+              type="checkbox"
+              checked={agreed}
+              onChange={(e) => agree(e.target.checked)}
+            />
+            {live.PLACE_SENDER}
+          </label>
         </>
       )}
       {error && <p role="alert">{error}</p>}

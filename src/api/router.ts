@@ -5,6 +5,7 @@
  */
 import { initTRPC, TRPCError } from "@trpc/server";
 import { z } from "zod";
+import type { SenderProof } from "../services/sender-proof.ts";
 import { encodeFunctionData, getAddress, keccak256, toHex, type Address, type Hex } from "viem";
 import { escrowAbi, groupAbi, recurringAbi, registryAbi, erc8056Abi } from "../../packages/abi/generated.ts";
 import { BLOCKED_COUNTRIES } from "../../packages/config/geofence.ts";
@@ -75,6 +76,8 @@ const addr = z.string().regex(/^0x[0-9a-fA-F]{40}$/).transform((a) => getAddress
 const hex = z.string().regex(/^0x([0-9a-fA-F]{2})*$/).transform((h) => h as Hex);
 const b32 = z.string().regex(/^0x[0-9a-fA-F]{64}$/).transform((h) => h as Hex);
 const big = z.string().regex(/^\d{1,78}$/).transform((s) => BigInt(s));
+/** The wallet's 24-hour sender proof (sender-proof.ts); optional in the schema so a missing one gets the plain refusal. */
+const senderProof = z.object({ validUntil: big, signature: hex }).optional();
 const claimArgs = z.object({
   giftId: big,
   recipient: addr,
@@ -181,6 +184,7 @@ export const appRouter = t.router({
           usdgLegs: z.array(z.object({ token: addr, usdg: big, minRawOut: big, poolId: b32 })).max(5).optional(),
           buyAtOpen: z.boolean().optional(),
           stockLegs: z.array(z.object({ token: addr, raw: big })).max(5).optional(),
+          senderProof,
         }),
       )
       .mutation(async ({ ctx, input }) => {
@@ -204,7 +208,7 @@ export const appRouter = t.router({
           const tokens = legs.map((l) => l.token);
           const amounts = legs.map((l) => l.usdg);
           const usd = amounts.reduce((a, x) => a + x, 0n);
-          const { permit, guardRequired } = await s.policy.prepareGift({ sender: input.sender, country: ctx.country, tokens, amounts, usd, scheduled: input.scheduled === "send" ? "send" : null });
+          const { permit, guardRequired } = await s.policy.prepareGift({ sender: input.sender, country: ctx.country, tokens, amounts, usd, scheduled: input.scheduled === "send" ? "send" : null, senderProof: input.senderProof as SenderProof | undefined });
           needGuard(guardRequired);
           const { flat, spread } = await s.policy.fees(input.sender, usd);
           const total = usd + flat + spread;
@@ -221,7 +225,7 @@ export const appRouter = t.router({
             usd += PriceService.usdOf(l.raw, v.refPrice);
           }
           checkAmountPhase(s, usd);
-          const { permit, guardRequired } = await s.policy.prepareGift({ sender: input.sender, country: ctx.country, tokens, amounts, usd, scheduled: input.scheduled === "send" ? "send" : null });
+          const { permit, guardRequired } = await s.policy.prepareGift({ sender: input.sender, country: ctx.country, tokens, amounts, usd, scheduled: input.scheduled === "send" ? "send" : null, senderProof: input.senderProof as SenderProof | undefined });
           needGuard(guardRequired);
           const { flat } = await s.policy.fees(input.sender, usd);
           const permitted = [...input.stockLegs.map((l) => ({ token: l.token, amount: l.raw })), { token: d.usdg, amount: flat }];
@@ -263,12 +267,12 @@ export const appRouter = t.router({
       return ser(v);
     }),
     guard: t.router({
-      start: p.input(z.object({ giftId: big })).mutation(async ({ ctx, input }) => {
+      start: p.input(z.object({ giftId: big, signature: hex })).mutation(async ({ ctx, input }) => {
         ctx.svc.policy.geofence(ctx.country);
-        return await ctx.svc.relayer.guardStart(input.giftId);
+        return await ctx.svc.relayer.guardStart(input.giftId, input.signature as Hex);
       }),
-      verify: p.input(z.object({ giftId: big, code: z.string().max(12), claim: claimArgs, bindPlan: z.boolean().optional() })).mutation(async ({ ctx, input }) => {
-        const guardSignature = await ctx.svc.relayer.guardVerify(input.giftId, input.code, input.claim as ClaimArgs);
+      verify: p.input(z.object({ giftId: big, code: z.string().max(12), claim: claimArgs, linkSignature: hex, bindPlan: z.boolean().optional() })).mutation(async ({ ctx, input }) => {
+        const guardSignature = await ctx.svc.relayer.guardVerify(input.giftId, input.code, input.claim as ClaimArgs, input.linkSignature as Hex);
         const bindGuardSignature = input.bindPlan ? await ctx.svc.relayer.guardBind(input.giftId, input.claim.recipient) : undefined;
         return { guardSignature, ...(bindGuardSignature ? { bindGuardSignature } : {}) };
       }),
@@ -313,13 +317,13 @@ export const appRouter = t.router({
       await ctx.svc.link.putPotContact(input);
       return { ok: true };
     }),
-    contributePrepare: p.input(z.object({ contributor: addr, potId: big, usdg: big })).mutation(async ({ ctx, input }) => {
+    contributePrepare: p.input(z.object({ contributor: addr, potId: big, usdg: big, senderProof })).mutation(async ({ ctx, input }) => {
       const s = ctx.svc.ctx;
       if (!s.s.phase.formats.chipin) throw closed("Chip-in");
       const [pot] = await s.chain.pub.readContract({ address: s.d.group, abi: groupAbi, functionName: "getPot", args: [input.potId] });
       if (Number(pot.state) !== 1) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "this pot is closed" });
       // a contribution is not a gift: the guard rule applies to the pot's gift (set at pot.create)
-      const { permit } = await ctx.svc.policy.prepareContribution({ contributor: input.contributor, country: ctx.country, potId: input.potId, usdg: input.usdg, guardRequired: false });
+      const { permit } = await ctx.svc.policy.prepareContribution({ contributor: input.contributor, country: ctx.country, potId: input.potId, usdg: input.usdg, guardRequired: false, senderProof: input.senderProof as SenderProof | undefined });
       const now = await chainNow(s.chain);
       const permit2 = {
         domain: permit2Domain(s.s.chainId, s.d.permit2),

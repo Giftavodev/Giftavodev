@@ -35,6 +35,24 @@ contract CardRedeemerTest is Base {
         assertEq(redeemer.pendingUsdgTotal(), 0);
     }
 
+    /// @notice Final audit C-L1 (2026-12-21): the sell pools are signed by the link. A submitter who swaps them for
+    ///         another pool, which would make the sale fail and force the Keep fallback, is refused; the signed pools go.
+    function test_sellPools_signedByTheLink() public {
+        uint256 id = _gift(0.5e18);
+        GiftEscrow.ClaimArgs memory a = _spend(id, SPEND_ALL, 85e6);
+        ICardRedeemer.OrderPermit memory op = _orderPermit(a.orderHash, recipient, a.cardUsdg);
+        bytes memory sig = _claimSig(a, claimPk);
+        GiftEscrow.ClaimArgs memory swapped = _spend(id, SPEND_ALL, 85e6);
+        swapped.sellPools[0] = keccak256("another pool");
+        vm.expectRevert(GiftEscrow.BadLinkSignature.selector);
+        escrow.claim(swapped, sig, "", op);
+        assertTrue(escrow.claimDigest(swapped) != escrow.claimDigest(a));
+        escrow.claim(a, sig, "", op);
+        (address r, CardRedeemer.OrderState st,,,,) = redeemer.orders(1);
+        assertEq(r, recipient);
+        assertEq(uint8(st), uint8(CardRedeemer.OrderState.PENDING)); // the card leg ran: no Keep fallback
+    }
+
     /// @notice Split (F5): a $20 card in the 5% tier raises $21.06 and the rest stays as stock in the same transaction.
     function test_split_fixedCard_unsoldStockDelivered() public {
         uint256 id = _gift(0.3e18);

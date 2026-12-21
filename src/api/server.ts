@@ -21,6 +21,23 @@ const log = logger("api");
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
+/**
+ * The public status page is built at most once every STATUS_CACHE_MS for everyone (audit 2026-12-21: each request read
+ * the chain and called the card supplier); requests that arrive together wait for the same build.
+ */
+export const STATUS_CACHE_MS = 15_000;
+let statusCache: { at: number; svc: Services; p: ReturnType<typeof statusData> } | null = null;
+export function statusDataCached(svc: Services): ReturnType<typeof statusData> {
+  if (statusCache && statusCache.svc === svc && Date.now() - statusCache.at < STATUS_CACHE_MS) return statusCache.p;
+  const p = statusData(svc);
+  const entry = { at: Date.now(), svc, p };
+  statusCache = entry;
+  p.catch(() => {
+    if (statusCache === entry) statusCache = null;
+  });
+  return p;
+}
+
 export async function statusData(svc: Services) {
   const ctx = svc.ctx;
   const head = await ctx.chain.pub.getBlockNumber().catch(() => null);
@@ -109,8 +126,8 @@ export function createApp(svc: Services, o: { keeperToken?: string } = {}) {
   app.get("/health", (c) => c.json({ ok: true }));
   // what the web app needs to start: the chain, the public origin, the passkey domain, and whether Spend is offered
   app.get("/config", (c) => c.json(webConfig(svc.ctx.s)));
-  app.get("/status", async (c) => c.html(statusHtml(await statusData(svc))));
-  app.get("/status.json", async (c) => c.json(ser(await statusData(svc)) as object));
+  app.get("/status", async (c) => c.html(statusHtml(await statusDataCached(svc))));
+  app.get("/status.json", async (c) => c.json(ser(await statusDataCached(svc)) as object));
 
   const authed = (h: string | undefined) => {
     const want = o.keeperToken ?? process.env.KEEPER_API_TOKEN;

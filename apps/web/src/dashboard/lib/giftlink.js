@@ -6,6 +6,7 @@ import {
   getAddress,
   hexToBytes,
   keccak256,
+  toHex,
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
@@ -133,18 +134,36 @@ export const domain = (name, chainId, verifyingContract) => ({
   verifyingContract,
 });
 
-export const claimTypes = {
-  Claim: [
-    { name: "giftId", type: "uint256" },
-    { name: "recipient", type: "address" },
-    { name: "cardUsdg", type: "uint256" },
-    { name: "orderHash", type: "bytes32" },
-    { name: "sellOrderHash", type: "bytes32" },
-    { name: "sellLimit", type: "uint256" },
-    { name: "fallbackKeep", type: "bool" },
-    { name: "deadline", type: "uint256" },
-  ],
-};
+const CLAIM_HEAD = [
+  { name: "giftId", type: "uint256" },
+  { name: "recipient", type: "address" },
+  { name: "cardUsdg", type: "uint256" },
+  { name: "orderHash", type: "bytes32" },
+  { name: "sellOrderHash", type: "bytes32" },
+];
+const CLAIM_TAIL = [
+  { name: "sellLimit", type: "uint256" },
+  { name: "fallbackKeep", type: "bool" },
+  { name: "deadline", type: "uint256" },
+];
+/** The claim voucher of the current contracts: the sell pools are signed (final audit fix). */
+export const claimTypes = { Claim: [...CLAIM_HEAD, { name: "sellPoolsHash", type: "bytes32" }, ...CLAIM_TAIL] };
+/** The claim voucher of escrows deployed before that fix (testnet deployment 3). */
+export const claimTypesPreFix = { Claim: [...CLAIM_HEAD, ...CLAIM_TAIL] };
+const typeString = (t) => `Claim(${t.Claim.map((f) => `${f.type} ${f.name}`).join(",")})`;
+export const CLAIM_TYPEHASH = keccak256(toHex(typeString(claimTypes)));
+export const CLAIM_TYPEHASH_PRE_FIX = keccak256(toHex(typeString(claimTypesPreFix)));
+/** The escrow's CLAIM_TYPEHASH view, read once to know which voucher it checks. */
+export const claimTypehashAbi = [
+  { type: "function", name: "CLAIM_TYPEHASH", inputs: [], outputs: [{ name: "", type: "bytes32" }], stateMutability: "view" },
+];
+/** Which types to sign for an escrow's CLAIM_TYPEHASH; any other value is an unknown escrow and is refused. */
+export function claimTypesFor(typehash) {
+  const t = String(typehash).toLowerCase();
+  if (t === CLAIM_TYPEHASH.toLowerCase()) return claimTypes;
+  if (t === CLAIM_TYPEHASH_PRE_FIX.toLowerCase()) return claimTypesPreFix;
+  throw new Error("this gift's contract is not one the site knows");
+}
 export const bindTypes = {
   Bind: [
     { name: "planId", type: "uint256" },
@@ -153,7 +172,7 @@ export const bindTypes = {
 };
 
 /** The claim voucher, signed in the browser by the link key. */
-export async function voucher(secret, chainId, escrow, a) {
+export async function voucher(secret, chainId, escrow, a, typehash = CLAIM_TYPEHASH) {
   const args = {
     cardUsdg: 0n,
     orderHash: ZERO32,
@@ -168,7 +187,7 @@ export async function voucher(secret, chainId, escrow, a) {
   };
   const sig = await privateKeyToAccount(secret).signTypedData({
     domain: domain("GiftEscrow", chainId, escrow),
-    types: claimTypes,
+    types: claimTypesFor(typehash),
     primaryType: "Claim",
     message: {
       giftId: args.giftId,
@@ -176,6 +195,7 @@ export async function voucher(secret, chainId, escrow, a) {
       cardUsdg: args.cardUsdg,
       orderHash: args.orderHash,
       sellOrderHash: keccak256(encodePacked(["uint256[]"], [args.sellOrder])),
+      sellPoolsHash: keccak256(encodePacked(["bytes32[]"], [args.sellPools])),
       sellLimit: args.sellLimit,
       fallbackKeep: args.fallbackKeep,
       deadline: args.deadline,
@@ -191,6 +211,23 @@ export const bindSignature = (secret, chainId, recurring, planId, recipient) =>
     primaryType: "Bind",
     message: { planId: BigInt(planId), recipient: getAddress(recipient) },
   });
+
+/** What the sender's wallet signs once a day so only it can spend its gift limits (the API: sender-proof.ts). */
+export const senderProofMessage = (sender, chainId, validUntil) =>
+  keccak256(
+    encodePacked(
+      ["string", "address", "uint256", "uint64"],
+      ["giftavo sender", getAddress(sender), BigInt(chainId), BigInt(validUntil)],
+    ),
+  );
+
+/** What the link key signs to ask for a claim code (the API checks the same bytes: claim-relayer.ts). */
+export const guardStartMessage = (giftId) =>
+  keccak256(encodePacked(["string", "uint256"], ["giftavo guard code", BigInt(giftId)]));
+
+/** The claim-code request signature by the link key. */
+export const signGuardStart = (secret, giftId) =>
+  privateKeyToAccount(secret).signMessage({ message: { raw: guardStartMessage(giftId) } });
 
 /** The meta signature (note, design, sender name) by the link key. */
 export const signMeta = (secret, giftId, noteCt, design, labelCt) =>

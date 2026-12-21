@@ -26,3 +26,11 @@ condition = "AND"
 regexTarget = "secret"
 regexes = ['''^[0-9a-f]{64}$''']
 paths = ['''^apps/web/HANDOFF-MANIFEST\.json$''']
+
+[[allowlists]]
+description = "The public runtime code of the passkey account factory's ERC-1967 proxy (checked against the factory's initCodeHash on testnet, audit 2026-12-21); public chain code, not a secret. That exact value, in that one file."
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = ['''0x363d3d373d3d363d7f360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc545af43d6000803e6038573d6000fd5b3d6000f3''']
+paths = ['''^src/services/sponsor-svc\.ts$''']

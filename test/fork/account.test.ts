@@ -3,6 +3,7 @@
  * operation, sponsored by sponsor-svc and sent through the self-hosted bundler (127.0.0.1:9791), deploys the account and
  * moves the stock out (a transfer out: the exit the reserved floor is kept for). Run scripts/local/bundler.sh first.
  */
+import { PASSKEY_PROXY_RUNTIME } from "../../src/services/sponsor-svc.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { encodeFunctionData, erc20Abi, type Address, type Hex } from "viem";
 import { accountAbi, entryPointAbi, erc20TransferAbi, factoryAbi, type UserOp } from "../../src/lib/aa.ts";
@@ -68,5 +69,12 @@ describe.skipIf(!FORK || !bundlerUp)("F3 to a passkey account, then a sponsored 
     expect(await h.ctx.chain.pub.readContract({ address: tsla, abi: erc20Abi, functionName: "balanceOf", args: [to] })).toBe(raw);
     const depositAfter = await h.ctx.chain.pub.readContract({ address: aa.entryPoint, abi: entryPointAbi, functionName: "balanceOf", args: [aa.paymaster!] });
     expect(depositAfter < depositBefore).toBe(true); // the paymaster paid, not the account
+    // audit 2026-12-21: the deployed account is the factory's proxy on its implementation, so a later operation (no
+    // initCode) is still sponsored; the policy then decides on the call itself
+    expect((await h.ctx.chain.pub.getCode({ address: acct.address }))?.toLowerCase()).toBe(PASSKEY_PROXY_RUNTIME);
+    const nonce2 = await h.ctx.chain.pub.readContract({ address: aa.entryPoint, abi: entryPointAbi, functionName: "getNonce", args: [acct.address, 0n] });
+    const later = { ...op, nonce: nonce2, initCode: "0x", paymasterAndData: "0x", signature: "0x" };
+    const wireLater = Object.fromEntries(Object.entries(later).map(([k, v]) => [k, typeof v === "bigint" ? v.toString() : v])) as never;
+    expect(((await h.api().sponsor.sign({ userOp: wireLater })) as { kinds: string[] }).kinds).toEqual(["transfer-out"]);
   }, 240_000);
 });

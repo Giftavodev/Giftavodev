@@ -18,13 +18,14 @@ import { memorySink } from "../../src/lib/alerts.ts";
 import { addLogSink, quietStdout } from "../../src/lib/log.ts";
 import { HttpSupplier } from "../../src/card/supplier.ts";
 import { startMockSupplier, type MockSupplier } from "../../src/card/mock-supplier.ts";
-import { localAccount, localUser, ROLES, type Role } from "../../src/lib/keys.ts";
+import { LOCAL_USERS, localAccount, localUser, ROLES, type Role } from "../../src/lib/keys.ts";
+import { senderProofMessage } from "../../src/services/sender-proof.ts";
 import { chainNow, withGasMargin } from "../../src/lib/chain.ts";
 import { buildServices, buildIndexer, type Keys } from "../../src/wiring.ts";
 import { appRouter } from "../../src/api/router.ts";
 import { createApp } from "../../src/api/server.ts";
 import { dropSchema } from "../../src/db/db.ts";
-import { claimMessage, claimTypes, domain, type ClaimArgs, ZERO32 } from "../../src/lib/eip712.ts";
+import { claimShapeOf, claimTyped, domain, type ClaimArgs, ZERO32 } from "../../src/lib/eip712.ts";
 
 export const FORK = process.env.GIFTAVO_FORK_TESTS === "1";
 process.env.GIFTAVO_NETWORK = "local";
@@ -156,6 +157,7 @@ export async function setup(name: string, o: { supplierTimeoutMs?: number } = {}
     const pool = await svc.price.poolOf(tk);
     const prep = (await api(o.country ?? "DE").gift.prepare({
       sender: sender.address,
+      senderProof: await senderProof(sender.address),
       claimKey,
       notBefore: notBefore.toString(),
       expiry: expiry.toString(),
@@ -184,7 +186,7 @@ export async function setup(name: string, o: { supplierTimeoutMs?: number } = {}
     const minE = Number(await ctx.chain.pub.readContract({ address: d.escrow, abi: escrowAbi, functionName: "expiryMin" }));
     const expiry = BigInt(t + (o.expiryS ?? minE * 2));
     const tk = token(ticker);
-    const prep = (await api().gift.prepare({ sender: sender.address, claimKey, notBefore: String(t), expiry: expiry.toString(), stockLegs: [{ token: tk, raw: raw.toString() }] })) as { entryPermit: Record<string, string>; permit2: { domain: never; types: never; primaryType: never; message: { nonce: string; deadline: string; permitted: { token: Address; amount: string }[] } } };
+    const prep = (await api().gift.prepare({ sender: sender.address, senderProof: await senderProof(sender.address), claimKey, notBefore: String(t), expiry: expiry.toString(), stockLegs: [{ token: tk, raw: raw.toString() }] })) as { entryPermit: Record<string, string>; permit2: { domain: never; types: never; primaryType: never; message: { nonce: string; deadline: string; permitted: { token: Address; amount: string }[] } } };
     const big = (x: unknown): unknown => (typeof x === "string" && /^\d+$/.test(x) ? BigInt(x) : Array.isArray(x) ? x.map(big) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, big(v)])) : x);
     const typed = prep.permit2;
     const sig = await (sender.signTypedData as (a: unknown) => Promise<Hex>)({ domain: big(typed.domain) as never, types: typed.types, primaryType: typed.primaryType, message: big(typed.message) as never });
@@ -200,7 +202,8 @@ export async function setup(name: string, o: { supplierTimeoutMs?: number } = {}
   /** The voucher the claim page signs with the link key (F3 step 4). */
   const voucher = async (link: Hex, a: Partial<ClaimArgs> & { giftId: bigint; recipient: Address }) => {
     const args: ClaimArgs = { cardUsdg: 0n, orderHash: ZERO32, sellOrder: [], sellPools: [], sellLimit: 0n, fallbackKeep: true, deadline: BigInt((await now()) + 1800), ...a };
-    const sig = await privateKeyToAccount(link).signTypedData({ domain: domain("GiftEscrow", ctx.s.chainId, d.escrow), types: claimTypes, primaryType: "Claim", message: claimMessage(args) });
+    const shape = claimShapeOf(await ctx.chain.pub.readContract({ address: d.escrow, abi: escrowAbi, functionName: "CLAIM_TYPEHASH" }));
+    const sig = await privateKeyToAccount(link).signTypedData({ domain: domain("GiftEscrow", ctx.s.chainId, d.escrow), ...claimTyped(shape, args) });
     return { args, sig };
   };
 
@@ -218,6 +221,14 @@ export async function setup(name: string, o: { supplierTimeoutMs?: number } = {}
   };
 
   const user = (i: number) => localUser(i);
+  /** The sender's 24-hour proof (audit F2), signed by a local test user or role with that address; none for others. */
+  const senderProof = async (who: Address) => {
+    const accts = [...Array.from({ length: LOCAL_USERS }, (_, i) => localUser(i)), ...ROLES.map((r) => localAccount(r as Role))];
+    const a = accts.find((x) => getAddress(x.address) === getAddress(who));
+    if (!a) return undefined;
+    const validUntil = BigInt((await now()) + 23 * 3600);
+    return { validUntil: validUntil.toString(), signature: await a.signMessage({ message: { raw: senderProofMessage(who, ctx.s.chainId, validUntil) } }) };
+  };
   const role = (r: Role) => localAccount(r);
-  return { bigs, signTyped, ctx, svc, indexer, keys, apiUrl, keeperToken, supplier, email, sink, logs, schema, d, rpc, send, mine, warp, now, freshPrices, ensureOpen, token, giveUsdg, giveStock, approvePermit2, api, usdgGift, stockGift, voucher, wire, user, role, deployer, teardown };
+  return { bigs, signTyped, ctx, svc, indexer, keys, apiUrl, keeperToken, supplier, email, sink, logs, schema, d, rpc, send, mine, warp, now, freshPrices, ensureOpen, token, giveUsdg, giveStock, approvePermit2, api, usdgGift, stockGift, voucher, wire, user, role, deployer, teardown, senderProof };
 }

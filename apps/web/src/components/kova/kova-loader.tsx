@@ -128,7 +128,10 @@ const Loader = () => {
       const ctx = el?.getContext("2d");
       if (!el || !ctx || !play || faded) return;
       const c = clock.current;
-      const dt = Math.min(0.05, (now - (c.last || now)) / 1000);
+      // The drawing steps at most 50 ms a frame; the wait after the build counts real seconds (giftavo 2026-12-21:
+      // counted in capped frame steps, a scene drawing one frame a second held the loader ~80 s, not PATIENCE s).
+      const elapsed = (now - (c.last || now)) / 1000;
+      const dt = Math.min(0.05, elapsed);
       c.last = now;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = el.clientWidth;
@@ -159,7 +162,7 @@ const Loader = () => {
         dt,
       });
       ctx.restore();
-      if (built) c.waited += dt;
+      if (built) c.waited += elapsed;
       if (!open && built && (said || c.waited > PATIENCE)) setOpen(true);
     },
     { framerate: 0 },

@@ -4,7 +4,7 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { encodeFunctionData, erc20Abi, getAddress, keccak256, encodePacked, toHex, type Address, type Hex } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { escrowAbi, mockFeedAbi, mockStockTokenAbi, registryAbi, routerAbi, aggregatorAbi } from "../../packages/abi/generated.ts";
 import sanctions from "../../packages/config/sanctions-eth.json";
 import { isOpen, OPEN_HOURS, closures } from "../../packages/config/calendar.ts";
@@ -14,8 +14,11 @@ import { metaMessage, contactMessage, scheduleMessage } from "../../src/services
 import { SponsorService, SponsorRefused } from "../../src/services/sponsor-svc.ts";
 import { accountAbi, factoryAbi, erc20TransferAbi, type UserOp } from "../../src/lib/aa.ts";
 import { Sender } from "../../src/lib/chain.ts";
-import { ClaimRelayer } from "../../src/services/claim-relayer.ts";
+import { ClaimRelayer, guardStartMessage } from "../../src/services/claim-relayer.ts";
+import { senderProofMessage } from "../../src/services/sender-proof.ts";
 import { buildNotifier } from "../../src/wiring.ts";
+import { PriceService } from "../../src/services/price-svc.ts";
+import { IssuerPrices } from "../../src/lib/issuer-price.ts";
 import { FORK, setup, TEARDOWN_MS, type H } from "./harness.ts";
 
 const STATUS = ["NONE", "ACTIVE", "BUY_PAUSED", "RETIRED"];
@@ -25,8 +28,8 @@ describe.skipIf(!FORK)("services on the local chain (B1, B2, B3, B5, E2; F2, F7,
   let h: H;
   const status = async (tk: Address) => STATUS[Number(await h.ctx.chain.pub.readContract({ address: h.d.registry, abi: registryAbi, functionName: "status", args: [tk] }))];
   const bal = (tk: Address, who: Address) => h.ctx.chain.pub.readContract({ address: tk, abi: erc20Abi, functionName: "balanceOf", args: [who] });
-  const prepare = (country: string | null, sender: Address, ticker = "TSLA", usdg = 20_000_000n) =>
-    h.api(country).gift.prepare({ sender, claimKey: h.role("tester").address, notBefore: "0", expiry: String(2n ** 40n), usdgLegs: [{ token: h.token(ticker), usdg: usdg.toString(), minRawOut: "0", poolId: `0x${"00".repeat(32)}` }] });
+  const prepare = async (country: string | null, sender: Address, ticker = "TSLA", usdg = 20_000_000n) =>
+    h.api(country).gift.prepare({ sender, senderProof: await h.senderProof(sender), claimKey: h.role("tester").address, notBefore: "0", expiry: String(2n ** 40n), usdgLegs: [{ token: h.token(ticker), usdg: usdg.toString(), minRawOut: "0", poolId: `0x${"00".repeat(32)}` }] });
   const keep = async (link: Hex, giftId: bigint, to: Address) => {
     const { args, sig } = await h.voucher(link, { giftId, recipient: to });
     return await h.api().claim.submit({ claim: h.wire(args), linkSignature: sig });
@@ -85,11 +88,22 @@ describe.skipIf(!FORK)("services on the local chain (B1, B2, B3, B5, E2; F2, F7,
 
   // ------------------------------------------------------------------ B3
 
+  test("audit F2: without the sender's own proof gift.prepare is refused, so nobody can spend a stranger's limits", async () => {
+    const victim = h.user(12).address;
+    const base = { sender: victim, claimKey: h.role("tester").address, notBefore: "0", expiry: String(2n ** 40n), usdgLegs: [{ token: h.token("TSLA"), usdg: "20000000", minRawOut: "0", poolId: `0x${"00".repeat(32)}` }] };
+    await expect(h.api().gift.prepare(base)).rejects.toThrow(/Confirm with your wallet/);
+    const stranger = h.user(13);
+    const validUntil = BigInt((await h.now()) + 3600);
+    const forged = { validUntil: validUntil.toString(), signature: await stranger.signMessage({ message: { raw: senderProofMessage(victim, h.ctx.s.chainId, validUntil) } }) };
+    await expect(h.api().gift.prepare({ ...base, senderProof: forged })).rejects.toThrow(/Confirm with your wallet/);
+    expect(await h.api().gift.prepare({ ...base, senderProof: await h.senderProof(victim) })).toBeTruthy();
+  });
+
   test("S-035: gift.prepare above the guard line names the email-code guard and refuses any other", async () => {
     const s = h.user(8);
     const guardSigner = h.role("guard-signer").address;
-    const above = (guard?: Address) =>
-      h.api().gift.prepare({ sender: s.address, claimKey: h.role("tester").address, notBefore: "0", expiry: String(2n ** 40n), guard, usdgLegs: [{ token: h.token("TSLA"), usdg: "300000000", minRawOut: "0", poolId: `0x${"00".repeat(32)}` }] });
+    const above = async (guard?: Address) =>
+      h.api().gift.prepare({ sender: s.address, senderProof: await h.senderProof(s.address), claimKey: h.role("tester").address, notBefore: "0", expiry: String(2n ** 40n), guard, usdgLegs: [{ token: h.token("TSLA"), usdg: "300000000", minRawOut: "0", poolId: `0x${"00".repeat(32)}` }] });
     await expect(above()).rejects.toThrow(/email-code guard/); // no guard
     await expect(above(s.address)).rejects.toThrow(/email-code guard/); // the sender's own key
     await expect(above(h.user(11).address)).rejects.toThrow(/email-code guard/); // a stranger
@@ -114,13 +128,18 @@ describe.skipIf(!FORK)("services on the local chain (B1, B2, B3, B5, E2; F2, F7,
     // no guard signature: refused on chain (the relayer's simulation fails, nothing is sent)
     await expect(h.api().claim.submit({ claim: h.wire(args), linkSignature: linkSig })).rejects.toThrow();
     // a wrong code: no signature
-    await h.api().claim.guard.start({ giftId: g.giftId.toString() });
+    // a stranger cannot ask for codes (the request is signed by the link key)
+    await expect(h.api().claim.guard.start({ giftId: g.giftId.toString(), signature: await privateKeyToAccount(generatePrivateKey()).signMessage({ message: { raw: guardStartMessage(g.giftId) } }) })).rejects.toThrow(/not signed by the gift link/);
+    await h.api().claim.guard.start({ giftId: g.giftId.toString(), signature: await privateKeyToAccount(g.link).signMessage({ message: { raw: guardStartMessage(g.giftId) } }) });
     const mail = h.email.outbox.at(-1)!;
     expect(mail.to).toBe("guarded.recipient@example.org");
     const code = /\b(\d{6})\b/.exec(mail.text)![1]!;
     const wrong = code === "000000" ? "111111" : "000000";
-    await expect(h.api().claim.guard.verify({ giftId: g.giftId.toString(), code: wrong, claim: h.wire(args) })).rejects.toThrow(/code/i);
-    const ok = (await h.api().claim.guard.verify({ giftId: g.giftId.toString(), code, claim: h.wire(args) })) as { guardSignature: Hex };
+    // a stranger cannot burn the recipient's tries: without the link's voucher the code is not even checked
+    const { sig: strangerSig } = await h.voucher(generatePrivateKey(), { giftId: g.giftId, recipient: to });
+    await expect(h.api().claim.guard.verify({ giftId: g.giftId.toString(), code, claim: h.wire(args), linkSignature: strangerSig })).rejects.toThrow(/not signed by the gift link/);
+    await expect(h.api().claim.guard.verify({ giftId: g.giftId.toString(), code: wrong, claim: h.wire(args), linkSignature: linkSig })).rejects.toThrow(/code/i);
+    const ok = (await h.api().claim.guard.verify({ giftId: g.giftId.toString(), code, claim: h.wire(args), linkSignature: linkSig })) as { guardSignature: Hex };
     // the approval is for this recipient only
     const { args: other } = await h.voucher(g.link, { giftId: g.giftId, recipient: h.user(9).address });
     const otherSig = (await h.voucher(g.link, { giftId: g.giftId, recipient: h.user(9).address })).sig;
@@ -176,6 +195,12 @@ describe.skipIf(!FORK)("services on the local chain (B1, B2, B3, B5, E2; F2, F7,
       ["other factory", exec(h.d.usdg, transfer), `${h.user(11).address}${"00".repeat(4)}` as Hex],
     ];
     for (const [why, data, init] of refused) await expect(sponsor.sign(op(data, init)), why).rejects.toBeInstanceOf(SponsorRefused);
+    // audit 2026-12-21: only passkey accounts the factory makes are sponsored, never another contract or a plain key
+    await expect(sponsor.sign({ ...op(exec(h.d.usdg, transfer), "0x"), sender: h.d.escrow })).rejects.toThrow(/passkey accounts made by the account factory/);
+    await expect(sponsor.sign({ ...op(exec(h.d.usdg, transfer), "0x"), sender: h.user(11).address })).rejects.toThrow(/passkey accounts made by the account factory/);
+    const otherOwners = [`0x${"00".repeat(12)}${h.user(11).address.slice(2).toLowerCase()}` as Hex];
+    const otherInit = `${h.ctx.s.aa!.accountFactory}${encodeFunctionData({ abi: factoryAbi, functionName: "createAccount", args: [otherOwners, 0n] }).slice(2)}` as Hex;
+    await expect(sponsor.sign(op(exec(h.d.usdg, transfer), otherInit))).rejects.toThrow(/does not make this account/);
     // inside: a transfer out, a card call, a backup owner
     const ok = await sponsor.sign(op(exec(h.d.usdg, transfer)));
     expect(ok.paymasterAndData.toLowerCase().startsWith(h.ctx.s.aa!.paymaster!.toLowerCase())).toBe(true);
@@ -199,9 +224,16 @@ describe.skipIf(!FORK)("services on the local chain (B1, B2, B3, B5, E2; F2, F7,
     // audit: a signature asked for with inflated gas and never sent holds the budget only until it expires
     await h.ctx.db`delete from sponsor_ledger`;
     await h.ctx.redis.del(`${h.ctx.kp}sponsor:open`);
-    const short = new SponsorService(h.ctx, h.role("paymaster-signer"), { dailyBudgetWei: 12n * 10n ** 15n, exitFloorWei: 0n, validS: 60 });
+    // audit 2026-12-21: inflated gas fields are refused outright (they paid the budget to the submitter's beneficiary)
     const greedy = { ...op(exec(h.d.usdg, transfer)), callGasLimit: 9_000_000n, maxFeePerGas: 1_000_000_000n };
-    await short.sign(greedy); // 10.86M gas x 1 gwei reserves most of the 0.012 ETH budget
+    await expect(sponsor.sign(greedy)).rejects.toThrow(/gas limits/);
+    await expect(sponsor.sign({ ...op(exec(h.d.usdg, transfer)), preVerificationGas: 4_000_000n })).rejects.toThrow(/gas limits/);
+    await expect(sponsor.sign({ ...op(exec(h.d.usdg, transfer)), maxFeePerGas: 100_000_000_000n, maxPriorityFeePerGas: 100_000_000_000n })).rejects.toThrow(/priority fee/);
+    // the largest operation the bounds allow, against a budget it fills: held until its signature expires
+    const gp = await h.ctx.chain.pub.getGasPrice();
+    const biggest = { ...op(exec(h.d.usdg, transfer)), callGasLimit: 1_000_000n, verificationGasLimit: 3_000_000n, preVerificationGas: 1_000_000n, maxFeePerGas: gp * 4n, maxPriorityFeePerGas: 1n };
+    const short = new SponsorService(h.ctx, h.role("paymaster-signer"), { dailyBudgetWei: 11_000_000n * gp * 4n + 1n, exitFloorWei: 0n, validS: 60 });
+    await short.sign(biggest);
     await expect(short.sign(op(exec(h.d.usdg, transfer)))).rejects.toThrow(/budget/);
     await h.warp(61);
     expect((await short.sign(op(exec(h.d.usdg, transfer)))).kinds).toEqual(["transfer-out"]); // settled to zero
@@ -363,6 +395,29 @@ describe.skipIf(!FORK)("services on the local chain (B1, B2, B3, B5, E2; F2, F7,
     // tighten only: nothing in the services can set it back
     await h.indexer.once();
     expect(await status(tsla)).toBe("BUY_PAUSED");
+  }, 120_000);
+
+  test("B1: the sentinel's second comparison, the issuer's public price (Backend 10)", async () => {
+    const nvda = h.token("NVDA");
+    const plain = await new PriceService(h.ctx, null).view(nvda);
+    expect(plain.issuerPrice).toBeNull(); // test chains: no issuer comparison
+    expect(plain.sentinel).toBe(false);
+    const ref = plain.refPrice!;
+    const t = await h.now();
+    const at = new Date(t * 1000).toISOString();
+    const dec = (x: bigint) => `${x / 10n ** 18n}.${(x % 10n ** 18n).toString().padStart(18, "0")}`;
+    const issuerAt = (p: bigint) => new IssuerPrices(async () => JSON.stringify({ quotes: [{ tokenBid: dec(p), tokenAsk: dec(p), generatedAt: at }] }));
+    // within 2% of the feed: quiet
+    const near = await new PriceService(h.ctx, issuerAt((ref * 1015n) / 1000n)).view(nvda);
+    expect([near.issuerGapBps! > 100, near.sentinel]).toEqual([true, false]);
+    // the issuer 3% away while the pool agrees with the feed: the sentinel fires on the issuer alone
+    const far = await new PriceService(h.ctx, issuerAt((ref * 1030n) / 1000n)).view(nvda);
+    expect(far.label).toBe("LIVE");
+    expect(far.gapBps! < 200).toBe(true);
+    expect([far.issuerGapBps! > 200, far.sentinel]).toEqual([true, true]);
+    // an unreadable issuer never fires it
+    const down = await new PriceService(h.ctx, new IssuerPrices(async () => null)).view(nvda);
+    expect([down.issuerPrice, down.sentinel]).toEqual([null, false]);
   }, 120_000);
 
   test("B1: regime parity with the contract (LIVE, HELD in session, HELD closed, STALE)", async () => {

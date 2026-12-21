@@ -11,7 +11,7 @@ const ROOT = new URL("..", import.meta.url).pathname;
 const WEB = join(ROOT, "apps", "web");
 const manifest = JSON.parse(readFileSync(join(WEB, "HANDOFF-MANIFEST.json"), "utf8")).files;
 const changes = JSON.parse(readFileSync(join(ROOT, "tools", "handoff-changes.json"), "utf8"));
-const SKIP = new Set(["node_modules", ".next", "tsconfig.tsbuildinfo", "HANDOFF-MANIFEST.json"]);
+const SKIP = new Set(["node_modules", ".next", "tsconfig.tsbuildinfo", "HANDOFF-MANIFEST.json", "out-mainnet"]); // out-mainnet: the gitignored mainnet bundle build
 const sha = (f) => createHash("sha256").update(readFileSync(f)).digest("hex");
 const tracked = new Set(
   (process.env.HANDOFF_FILES ?? "").split("\n").filter(Boolean), // optional: git ls-files apps/web, for CI

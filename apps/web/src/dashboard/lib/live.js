@@ -35,6 +35,13 @@ const QUERIES = new Set([
   "stats.public",
 ]);
 
+// Overview 9: both sender and recipient tick a plain statement that they are not in a restricted place; the sender
+// also confirms the gift is not meant for someone who is (the places of the disclosure, packages/config/brand.ts)
+export const PLACE_SENDER =
+  "I am not in the US, UK, Canada, Switzerland or another restricted place, and this gift is not meant for someone who is.";
+export const PLACE_RECIPIENT = "I am not in the US, UK, Canada, Switzerland or another restricted place.";
+export const PLACE_WARN = "Tick the statement about restricted places first.";
+
 export const state = {
   cfg: null,
   pub: null,
@@ -269,6 +276,17 @@ async function personalSign(hexOrText) {
   const from = await needWallet();
   const hex = hexOrText.startsWith("0x") ? hexOrText : toHex(new TextEncoder().encode(hexOrText));
   return state.provider.request({ method: "personal_sign", params: [hex, from] });
+}
+
+/** The wallet's sender proof, signed once a day and kept on this device (the API refuses a prepare without it). */
+async function senderProof(from) {
+  const kept = store().senderProof?.[from.toLowerCase()];
+  if (kept && Number(kept.validUntil) > now() + 3600) return kept;
+  const validUntil = now() + 23 * 3600;
+  const signature = await personalSign(L.senderProofMessage(from, state.cfg.chainId, validUntil));
+  const proof = { validUntil, signature };
+  keep({ senderProof: { ...(store().senderProof || {}), [from.toLowerCase()]: proof } });
+  return proof;
 }
 
 /** One-time approval: the token may be moved by Permit2 (or another spender) from now on. */
@@ -640,7 +658,7 @@ export async function createGift(o) {
   const legs = o.legs.map(([i, usd]) => ({ tk: tokenAt(i), usdg: toUsdg(usd) }));
   if (o.own) {
     const stockLegs = legs.map(({ tk, usdg }) => ({ token: tk.token, raw: (usdg * 10n ** 30n) / BigInt(tk.refPrice) }));
-    prep = await api("gift.prepare", { sender: from, claimKey: link.claimKey, notBefore: BigInt(start), expiry, guard, stockLegs });
+    prep = await api("gift.prepare", { sender: from, claimKey: link.claimKey, notBefore: BigInt(start), expiry, guard, stockLegs, senderProof: await senderProof(from) });
     for (const l of stockLegs) await approveOnce(l.token, c.permit2, l.raw);
     await approveOnce(c.usdg, c.permit2, BigInt(prep.fees.flat));
     const sig = await signTyped(prep.permit2);
@@ -654,7 +672,7 @@ export async function createGift(o) {
     ]);
   } else {
     const usdgLegs = legs.map(({ tk, usdg }) => ({ token: tk.token, usdg, minRawOut: 0n, poolId: tk.poolId }));
-    prep = await api("gift.prepare", { sender: from, claimKey: link.claimKey, notBefore: BigInt(start), expiry, guard, usdgLegs, buyAtOpen: !!o.buyAtOpen });
+    prep = await api("gift.prepare", { sender: from, claimKey: link.claimKey, notBefore: BigInt(start), expiry, guard, usdgLegs, buyAtOpen: !!o.buyAtOpen, senderProof: await senderProof(from) });
     const m = L.bigs(prep.permit2.message);
     await approveOnce(c.usdg, c.permit2, m.permitted.amount);
     const sig = await signTyped(prep.permit2);
@@ -708,7 +726,7 @@ export async function contribute(potId, usd) {
   const from = await needWallet();
   const c = state.cfg.contracts;
   const usdg = toUsdg(usd);
-  const cp = await api("pot.contributePrepare", { contributor: from, potId, usdg });
+  const cp = await api("pot.contributePrepare", { contributor: from, potId, usdg, senderProof: await senderProof(from) });
   await approveOnce(c.usdg, c.permit2, usdg);
   const sig = await signTyped(cp.permit2);
   const m = L.bigs(cp.permit2.message);
@@ -744,7 +762,11 @@ export async function cancelCard(card) {
 }
 
 /* ---------- claim (recipient) ---------- */
-export const guardStart = (giftId) => api("claim.guard.start", { giftId });
+export async function guardStart(giftId) {
+  const secret = store().opened[giftId]?.secret;
+  if (!secret) throw Error("Open the gift link again on this device.");
+  return api("claim.guard.start", { giftId, signature: await L.signGuardStart(secret, giftId) });
+}
 
 async function cardProduct() {
   const list = await api("card.catalog");
@@ -795,7 +817,8 @@ export async function claimGift(g, o) {
       fallbackKeep: true,
     });
   }
-  const { args, sig } = await L.voucher(secret, state.cfg.chainId, c.escrow, a);
+  state.claimTypehash ??= await state.pub.readContract({ address: c.escrow, abi: L.claimTypehashAbi, functionName: "CLAIM_TYPEHASH" });
+  const { args, sig } = await L.voucher(secret, state.cfg.chainId, c.escrow, a, state.claimTypehash);
   const planId = s.opened[g.giftId]?.planId;
   let bind;
   if (planId) {
@@ -804,7 +827,7 @@ export async function claimGift(g, o) {
   }
   let guardSignature;
   if (g.guard) {
-    const v = await api("claim.guard.verify", { giftId: g.giftId, code: o.code, claim: args, bindPlan: !!bind });
+    const v = await api("claim.guard.verify", { giftId: g.giftId, code: o.code, claim: args, linkSignature: sig, bindPlan: !!bind });
     guardSignature = v.guardSignature;
     if (bind && v.bindGuardSignature) bind.guardSignature = v.bindGuardSignature;
   }

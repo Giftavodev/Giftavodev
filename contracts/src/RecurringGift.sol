@@ -116,6 +116,7 @@ contract RecurringGift is Governed, EIP712, ReentrancyGuardTransient {
     error PermitLegs();
     error GuardRequired();
     error AboveUsdCap();
+    error GiftAmount(uint256 usdg);
     error BadPull();
 
     constructor(
@@ -159,6 +160,7 @@ contract RecurringGift is Governed, EIP712, ReentrancyGuardTransient {
         }
         _useEntryPermit(ep, msg.sender, EntryPermits.legsHash(tokens, amounts), p.guard);
         if (p.usdgPerPeriod > ep.usdCap) revert AboveUsdCap();
+        _requireGiftAmount(p.usdgPerPeriod);
 
         planId = nextPlanId++;
         Plan storage plan = _plans[planId];
@@ -195,6 +197,8 @@ contract RecurringGift is Governed, EIP712, ReentrancyGuardTransient {
         if (succeededIn[planId][period]) revert AlreadyRan();
         _useEntryPermit(ep, plan.sender, keccak256(abi.encode(planId, period)), plan.guard);
         if (plan.usdgPerPeriod > ep.usdCap) revert AboveUsdCap();
+        // every period is a new entry: the caps are checked again (Backend 3.6), the registry's gift range included
+        _requireGiftAmount(plan.usdgPerPeriod);
 
         uint256 amount = plan.usdgPerPeriod;
         uint256 fee = fees.flatFee(plan.sender, amount) + fees.spreadFee(plan.sender, amount);
@@ -355,5 +359,10 @@ contract RecurringGift is Governed, EIP712, ReentrancyGuardTransient {
             address gs = registry.guardSigner();
             if (gs == address(0) || guard != gs) revert GuardRequired();
         }
+    }
+
+    /// @dev Each period is one gift: within the registry's gift range, as a direct gift (GiftEscrow).
+    function _requireGiftAmount(uint256 usdg) internal view {
+        if (usdg < registry.giftUsdgMin() || usdg > registry.giftUsdgMax()) revert GiftAmount(usdg);
     }
 }

@@ -82,6 +82,33 @@ contract GroupGiftTest is Base {
         group.finalize(potId);
     }
 
+    /// @notice Final audit (2026-12-21): a pot becomes a gift, so it meets the $10 gift minimum (Backend 10, "Dust gift
+    ///         spam"). One $5 contribution cannot be finalised, by the organiser or by anyone after closeAt; the
+    ///         contributor can still withdraw; at $10 it finalises.
+    function test_pot_finalizeNeedsTheGiftMinimum() public {
+        uint64 closeAt = uint64(vm.getBlockTimestamp() + 3 days);
+        uint256 potId = _pot(closeAt);
+        _contribute(potId, ALICE_PK, 5e6);
+        vm.prank(organiser);
+        vm.expectRevert(abi.encodeWithSelector(GroupGift.BelowGiftMinimum.selector, 5e6));
+        group.finalize(potId);
+        vm.warp(closeAt);
+        _refreshFeeds();
+        vm.prank(bob);
+        vm.expectRevert(abi.encodeWithSelector(GroupGift.BelowGiftMinimum.selector, 5e6));
+        group.finalize(potId);
+        uint256 before = usdg.balanceOf(alice);
+        vm.prank(alice);
+        group.withdrawContribution(potId); // the exit stays open
+        assertEq(usdg.balanceOf(alice) - before, 5e6);
+
+        uint256 pot2 = _pot(uint64(vm.getBlockTimestamp() + 3 days));
+        _contribute(pot2, ALICE_PK, 5e6);
+        _contribute(pot2, BOB_PK, 5e6); // $10 in all: at the minimum
+        vm.prank(organiser);
+        assertGt(group.finalize(pot2), 0);
+    }
+
     /// Spec value by clock jump: a pot is not void at exactly 7 days after closeAt, and is one second later.
     function test_spec_potVoid7days_boundary() public {
         uint64 closeAt = uint64(vm.getBlockTimestamp() + 3 days);

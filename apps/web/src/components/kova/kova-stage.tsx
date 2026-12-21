@@ -17,6 +17,31 @@ import { stillPoint, useGeo } from "./loader/kit";
 import { grow } from "./loader/slice";
 
 /**
+ * giftavo 2026-12-21 (giftavo.org sat on the home loader): a browser that can only draw WebGL in software (no GPU,
+ * GPU blocked, acceleration off) drew the scene at ~0.3 frames a second, so the page looked frozen. Such a browser,
+ * and one that draws under SLOW_FPS once built, gets the still (the same `flat` state as no WebGL).
+ */
+const SLOW_FPS = 5;
+// The probe canvases are left to the garbage collector: releasing them (WEBGL_lose_context) makes Firefox log
+// "WebGL context was lost" in the console.
+const softwareOnly = (): boolean => {
+  if (document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true })) return false;
+  return !!document.createElement("canvas").getContext("webgl2"); // no WebGL2 at all: the scene's own path decides
+};
+/** Frames the page draws per second over `ms`. */
+const measureFps = (ms: number): Promise<number> =>
+  new Promise((resolve) => {
+    let frames = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      if (now - start >= ms) return resolve((frames * 1000) / (now - start));
+      frames += 1;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+
+/**
  * The live can scene behind the whole page: three.js is loaded with
  * `import()`, so its chunk never reaches the robot form, and the scene is
  * kept alive through context loss (`keepSceneAlive` + `watchContext`).
@@ -32,9 +57,16 @@ export const KovaStage = () => {
   useEffect(() => {
     const host = hostRef.current;
     if (!host || robot) return;
+    let left = false;
+    const goFlat = () => {
+      stop();
+      useKova.getState().setFlat();
+      useKova.getState().setBuilt();
+    };
     const stop = keepSceneAlive({
       container: host,
       build: async ({ settled, onContextChange }) => {
+        if (softwareOnly()) throw new Error("WebGL in software only: the still");
         const { setProgress } = useKova.getState();
         setProgress(0.08);
         const { createKovaScene } =
@@ -48,6 +80,13 @@ export const KovaStage = () => {
         const unwatch = watchContext(scene.canvas, onContextChange);
         performance.mark("kova:built");
         useKova.getState().setBuilt();
+        if (!settled) {
+          void new Promise((r) => setTimeout(r, 1000))
+            .then(() => (left || document.hidden ? Infinity : measureFps(3000)))
+            .then((fps) => {
+              if (!left && fps < SLOW_FPS) goFlat();
+            });
+        }
         return {
           isBroken: scene.isBroken,
           frames: scene.frames,
@@ -64,6 +103,7 @@ export const KovaStage = () => {
       },
     });
     return () => {
+      left = true;
       stop();
       useKova.getState().leave();
     };
