@@ -26,3 +26,4 @@ docs/reference-look/
 docs/COPY-CHANGES.md
 README.public.md
 scripts/keeper-b/
+.github/workflows/security-daily.yml

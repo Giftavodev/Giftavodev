@@ -137,7 +137,7 @@ flowchart TB
 
 Solidity 0.8.28 with Foundry, in [`contracts/src/`](contracts/src), deployed on Robinhood Chain testnet 46630 from
 exactly that source (build commit `eeb66b3`, tag `v0.2.0-testnet`, in the private build history); the addresses below
-come from its deployment record. Nothing is upgradeable; every setting change goes through a timelock (48 hours on
+come from its deployment record, [`contracts/deployments/46630-addresses.json`](contracts/deployments/46630-addresses.json). Nothing is upgradeable; every setting change goes through a timelock (48 hours on
 mainnet, 0 seconds on testnet so tests never wait).
 
 > **Testnet deployment 3.** Every setting is read back from chain by `check-deploy`, and every contract is

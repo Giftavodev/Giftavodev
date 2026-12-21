@@ -1,14 +1,22 @@
 name: Security
 
 # Static analysis (Slither on contracts/src), the dependency check (bun audit against the lockfile) and the secret scan
-# (gitleaks over the whole history), for the Security badge (playbook 03 section 7). Saving Actions minutes (owner
-# decision 2026-12-21, free plan): only on the daily schedule (skipped when nothing was committed in the last 26 hours)
-# or by hand, not on every push; the full local check set runs on the Mac before every push instead. Actions are
-# pinned to commits; tool versions are fixed.
+# (gitleaks over the whole history), for the Security badge (playbook 03 section 7). Actions are pinned to commits;
+# tool versions are fixed.
+# When (owner decision 2026-12-21): on the public repo on every push to main and weekly, as the playbook says (Actions
+# are free there); on the private repo daily only, through security-daily.yml, which calls these jobs (Actions minutes:
+# free plan). A push or the weekly run on the private repo therefore runs nothing.
 on:
-  workflow_dispatch:
+  push:
+    branches: [main]
   schedule:
-    - cron: "17 4 * * *"
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      daily:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,27 +26,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  fresh:
-    name: Changed in the last 26 hours (scheduled runs only)
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 3
-    outputs:
-      recent: ${{ steps.age.outputs.recent }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - id: age
-        name: Newest commit under 26 hours old?
-        run: |
-          age=$(( $(date +%s) - $(git log -1 --format=%ct) ))
-          if [ "$age" -lt 93600 ]; then echo "recent=true" >> "$GITHUB_OUTPUT"; else echo "recent=false" >> "$GITHUB_OUTPUT"; fi
-
   slither:
     name: Slither (contracts/src)
-    needs: [fresh]
-    if: ${{ always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && needs.fresh.outputs.recent == 'true')) }}
+    if: ${{ inputs.daily || github.event_name == 'workflow_dispatch' || github.repository == 'Giftavodev/Giftavodev' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,8 +48,7 @@ jobs:
 
   dependencies:
     name: Dependency check (bun audit)
-    needs: [fresh]
-    if: ${{ always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && needs.fresh.outputs.recent == 'true')) }}
+    if: ${{ inputs.daily || github.event_name == 'workflow_dispatch' || github.repository == 'Giftavodev/Giftavodev' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,8 +63,7 @@ jobs:
 
   gitleaks:
     name: Secret scan (gitleaks)
-    needs: [fresh]
-    if: ${{ always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && needs.fresh.outputs.recent == 'true')) }}
+    if: ${{ inputs.daily || github.event_name == 'workflow_dispatch' || github.repository == 'Giftavodev/Giftavodev' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

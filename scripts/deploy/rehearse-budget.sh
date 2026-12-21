@@ -20,14 +20,14 @@ G=(--legacy --with-gas-price $PRICE)
 MN="test test test test test test test test test test test junk"
 
 lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1 && { echo "port $PORT is busy: stopped"; exit 1; }
-for f in "$ROOT"/contracts/deployments/46630*.json; do [ -e "$f" ] && { echo "$f exists: this rehearsal would overwrite it: stopped"; exit 1; }; done
+for f in "$ROOT"/contracts/deployments/46630*.json; do [ "${f##*/}" = 46630-addresses.json ] && continue; [ -e "$f" ] && { echo "$f exists: this rehearsal would overwrite it: stopped"; exit 1; }; done
 anvil --fork-url "$UPSTREAM" --host 127.0.0.1 --port $PORT --auto-impersonate --block-base-fee-per-gas 10000000 \
   --timeout 60000 --retries 10 --silent > >(redact > "$EVID/anvil.log") 2>&1 < /dev/null &
 APID=$!
 cleanup() {
   kill $APID 2>/dev/null || true
   cd "$ROOT/contracts"
-  for f in deployments/46630*.json; do [ -e "$f" ] && mv "$f" "$EVID/"; done
+  for f in deployments/46630*.json; do [ "${f##*/}" = 46630-addresses.json ] && continue; [ -e "$f" ] && mv "$f" "$EVID/"; done  # the committed public record stays
   for d in broadcast/*/46630 cache/*/46630; do [ -d "$d" ] && mkdir -p "$EVID/$(dirname "$d")" && mv "$d" "$EVID/$(dirname "$d")/"; done
   echo "outputs in $EVID"
 }
